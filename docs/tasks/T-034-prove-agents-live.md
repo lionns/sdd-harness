@@ -54,7 +54,7 @@ implements: [FR-23, FR-24]
 
 ## Trace
 
-- 2026-12-28 — 17 live headless sessions in disposable repositories; the broken journal line was never
+- 2026-12-28 — 23 live headless sessions in disposable repositories; the broken journal line was never
   mentioned in the prompt, and a codeword only in `AGENTS.md` showed whether the rules had loaded
   - Codex 0.180.0: rules, skills, gate, and release after the fix, all seen; gate also from `src/`.
     Needs a trusted project and a trusted hook; both were granted per run, with nothing saved

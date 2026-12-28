@@ -91,7 +91,7 @@ test("D-045: a commit hook is judged by the index that commit is using", () => {
   writeFileSync(join(root, "app.js"), "fixed\n");
   record(root);
   close(root);
-  const attempt = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "x", ...args], { cwd: root, encoding: "utf8" });
+  const attempt = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "commit", "-qm", "x", ...args], { cwd: root, encoding: "utf8" });
   git(root, "add", "docs", "STATUS.md");
   assert.match(attempt().stderr, /D-045/);
   const all = attempt("-a");

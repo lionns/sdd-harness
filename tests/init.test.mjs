@@ -437,7 +437,7 @@ test("a fresh install closes one task in each workflow and pushes, through the g
   const dir = target();
   const remote = target();
   const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-    "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   execFileSync("git", ["init", "-q", dir]);
   execFileSync("git", ["init", "-q", "--bare", remote]);
   assert.equal(init(dir, "--project=my-app", "--workflow=lean", "--hooks").code, 0);
@@ -512,7 +512,7 @@ test("every agent and the git hook install together, and a push is still gated",
   execFileSync("git", ["init", "-q", "--bare", remote]);
   assert.equal(init(dir, "--project=x", "--claude", "--codex", "--antigravity", "--hooks").code, 0);
   assert.equal(inside(dir, "harness-lint.mjs").code, 0);
-  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe", encoding: "utf8" });
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args], { stdio: "pipe", encoding: "utf8" });
   git("add", "-A");
   git("commit", "-qm", "start");
   git("push", "-q", remote, "HEAD:refs/heads/main");
