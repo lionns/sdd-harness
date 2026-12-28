@@ -28,7 +28,7 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--project=<name>` | required |
 | `--profile=solo\|team` | In `standard`, `solo` is three roles with an inline trace; `team` has seven responsibilities and separate traces. In `lean`, agent count follows the task. Default `solo` |
 | `--workflow=standard\|lean` | `standard` is the current task flow. `lean` installs compact status and tasks, recorded checks, resource assessment, and risk-based human acceptance, without per-task journal or trace. Default `standard` |
-| `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none |
+| `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none. If the repository already has Git hooks they are left alone, and init prints the line to add to them |
 | `--claude` | adds a Claude Code turn-end hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
 | `--codex`, `--antigravity` | the same turn-end gate and skills for Codex and Antigravity. Codex asks you to trust the hook with `/hooks` first |
 | `--adopt` | the repository already has code — see below |

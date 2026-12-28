@@ -40,3 +40,4 @@
 2026-12-28 | T-032 | done | one turn-end gate for Claude Code, Codex, and Antigravity; 0.16.0 | 25 files | tests 229/230, 1 skipped, lint clean | D-042
 2026-12-28 | T-033 | done | CLAUDE.md imports the rules; skills shared from one source | 20 files | tests 232/233, 1 skipped, lint clean | D-043
 2026-12-28 | T-034 | done | gate, rules, and skills watched in real sessions of four agents; no CLAUDE.md shipped | 14 files | tests 232/233, 1 skipped, lint clean; 25 live sessions | D-046
+2026-12-28 | T-038 | done | findings of the independent 0.16.0 review: gate choice of project and deadlines, installer checks, git hooks kept | 12 files | tests 243/244, 1 skipped, lint clean; 8 live sessions | none

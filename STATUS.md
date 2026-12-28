@@ -45,6 +45,7 @@ Harness `0.16.0` · profile `solo`
 | [T-035](docs/tasks/T-035-independent-review-0-15.md) | `done` | Reproduce the findings Codex reported on pull request 5, and fix the confirmed ones before 0.15.0 is merged. |
 | [T-036](docs/tasks/T-036-second-review-0-15.md) | `done` | Fix what the second Codex review found in the fixes of T-035, and stop a closure from being committed with unchecked code. |
 | [T-037](docs/tasks/T-037-ci-on-three-platforms.md) | `done` | Run this repository's checks on every platform an adopter may use, and fix what fails there. |
+| [T-038](docs/tasks/T-038-independent-review-0-16.md) | `done` | Reproduce what Codex reported on pull request 6 and fix what is confirmed before 0.16.0 is merged. |
 
 ## Next
 
@@ -56,10 +57,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
+- 2026-12-28 | T-038 | done | findings of the independent 0.16.0 review: gate choice of project and deadlines, installer checks, git hooks kept | 12 files | tests 243/244, 1 skipped, lint clean; 8 live sessions | none
 - 2026-12-28 | T-034 | done | gate, rules, and skills watched in real sessions of four agents; no CLAUDE.md shipped | 14 files | tests 232/233, 1 skipped, lint clean; 25 live sessions | D-046
 - 2026-12-28 | T-033 | done | CLAUDE.md imports the rules; skills shared from one source | 20 files | tests 232/233, 1 skipped, lint clean | D-043
 - 2026-12-28 | T-032 | done | one turn-end gate for Claude Code, Codex, and Antigravity; 0.16.0 | 25 files | tests 229/230, 1 skipped, lint clean | D-042
 - 2026-12-28 | T-037 | done | CI on Linux, macOS, and Windows; two CRLF defects fixed | 16 files | tests 208/209, 1 skipped, CI green | -
-- 2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

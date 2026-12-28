@@ -126,7 +126,7 @@ for (const vendor of Object.keys(VENDORS)) {
 
   test(`${vendor}: a project that does not run the harness is left alone`, () => {
     const root = project({ broken: true });
-    rmSync(join(root, "scripts"), { recursive: true });
+    for (const path of ["scripts", "harness.json", "harness.lock"]) rmSync(join(root, path), { recursive: true, force: true });
     allowed(fire(vendor, root));
   });
 }

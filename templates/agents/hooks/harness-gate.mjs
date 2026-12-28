@@ -8,77 +8,156 @@
  * the rules this session. The verdict is the linter's and is reached once; the argument only names
  * the format to answer in. Zero dependencies, Node built-ins only (D-021).
  */
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-const quiet = () => {};
+// Vendors give a hook 30 seconds as configured, and one of them lets the turn end when it runs out.
+const PAYLOAD_MS = 3000;
+const LINT_MS = Number(process.env.HARNESS_GATE_TIMEOUT_MS) || 20_000;
+const REPORT_CHARS = 8000;
+
 const refuse = (report) => { process.stderr.write(`${report}\n`); process.exitCode = 2; };
 const answer = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
-/** One contract per vendor: the field marking a turn this gate already continued, and both answers. */
+/** One contract per vendor: when the turn must be let go, and how to say each answer. */
 const VENDORS = {
-  claude: { continued: "stop_hook_active", allow: quiet, block: refuse },
+  claude: { release: (input) => input.stop_hook_active, allow: () => {}, block: refuse },
   // On exit 0 Codex requires JSON, and an empty object decides nothing.
-  codex: { continued: "stop_hook_active", allow: () => answer({}), block: refuse },
+  codex: { release: (input) => input.stop_hook_active, allow: () => answer({}), block: refuse },
   // Antigravity logs and ignores a non-zero exit, so both answers are JSON. `decision` is required,
-  // and any value but "continue" lets the turn end.
+  // and any value but "continue" lets the turn end. A turn the user cancelled is not resumed.
   antigravity: {
-    continued: "continuationActive",
+    release: (input) => input.continuationActive || input.terminationReason === "USER_CANCELED",
     allow: () => answer({ decision: "stop" }),
     block: (reason) => answer({ decision: "continue", reason }),
   },
 };
 
-/** The linter of the harness installed at `root`, or null. The scripts directory may be renamed (D-038). */
-function linterAt(root) {
-  let scripts = "scripts";
+/** The payload, as soon as it is complete: a vendor may leave stdin open. */
+function payload() {
+  return new Promise((done) => {
+    let text = "";
+    const finish = (value) => { clearTimeout(timer); process.stdin.destroy(); done(value && typeof value === "object" ? value : {}); };
+    const parsed = () => { try { return JSON.parse(text); } catch { return undefined; } };
+    const timer = setTimeout(() => finish(parsed()), PAYLOAD_MS);
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => { text += chunk; const value = parsed(); if (value !== undefined) finish(value); });
+    process.stdin.on("end", () => finish(parsed()));
+    process.stdin.on("error", () => finish(undefined));
+  });
+}
+
+/**
+ * The harness installed at `root`: its linter, or what is broken about it; null when there is none.
+ *
+ * A damaged installation is not an absent one. Reading it as absent would end the turn in silence at
+ * the moment nothing is being checked. `ours` says this gate is installed there, so a harness.json
+ * that cannot be read is known to be the harness's and not some other tool's.
+ */
+function harnessAt(root, ours = false) {
+  const known = ours || existsSync(join(root, "harness.lock"));
+  let cfg;
   try {
-    const named = JSON.parse(readFileSync(join(root, "harness.json"), "utf8")).paths?.scripts;
-    if (typeof named === "string" && /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/.test(named)) scripts = named;
-  } catch {
-    return null; // No readable harness.json: not a project this gate knows how to check.
+    cfg = JSON.parse(readFileSync(join(root, "harness.json"), "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return existsSync(join(root, "harness.lock")) ? { root, broken: "harness.json is missing" } : null;
+    return known ? { root, broken: `harness.json cannot be read: ${error.message}` } : null;
   }
+  if (!known && typeof cfg?.harness !== "string") return null;
+  // The scripts directory is whatever harness.json names, `scripts` by default (D-038).
+  const named = cfg?.paths?.scripts;
+  const scripts = typeof named === "string" && /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/.test(named) ? named : "scripts";
   const lint = join(root, scripts, "harness-lint.mjs");
-  return existsSync(lint) ? { root, lint } : null;
+  return existsSync(lint) ? { root, lint } : { root, broken: `${scripts}/harness-lint.mjs is missing` };
 }
 
-/** The nearest project at or above `start`, without leaving the repository `start` is in. */
-function projectAbove(start) {
-  for (let dir = start; ; dir = dirname(dir)) {
-    const found = linterAt(dir);
-    if (found || existsSync(join(dir, ".git")) || dirname(dir) === dir) return found;
+/** Every project from `start` up to the top of its repository, nearest first. */
+function projectsAbove(start) {
+  const found = [];
+  for (let dir = resolve(start); ; dir = dirname(dir)) {
+    const project = harnessAt(dir);
+    if (project) found.push(project);
+    if (existsSync(join(dir, ".git")) || dirname(dir) === dir) return found;
   }
 }
 
-const vendor = Object.hasOwn(VENDORS, process.argv.at(-1)) ? VENDORS[process.argv.at(-1)] : null;
-if (!vendor) {
+/** The checkout around `start`, and the git directory it shares with its linked worktrees. */
+function checkout(start) {
+  try {
+    for (let dir = realpathSync(start); ; dir = dirname(dir)) {
+      const git = join(dir, ".git");
+      if (existsSync(git)) {
+        if (statSync(git).isDirectory()) return { top: dir, shared: git };
+        const linked = resolve(dir, /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(git, "utf8"))[1]);
+        return { top: dir, shared: realpathSync(/[\\/]worktrees[\\/][^\\/]+$/.test(linked) ? dirname(dirname(linked)) : linked) };
+      }
+      if (dirname(dir) === dir) return null;
+    }
+  } catch {
+    return null; // Unreadable or gone: no reason to look anywhere but the installation.
+  }
+}
+
+function projectsFor(name, input) {
+  const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : null;
+  // Codex runs the hooks of every project around the session and does not say which one this is, so
+  // each run answers for all of them that have a gate.
+  if (name === "codex") {
+    return projectsAbove(cwd ?? process.cwd())
+      .filter(({ root }, i) => i === 0 || existsSync(join(root, ".agents/hooks/harness-gate.mjs")));
+  }
+  // The others start the gate of the project they opened. The session may since have moved into a
+  // linked worktree of it, whose records are the ones being worked on; any other directory is not
+  // this project.
+  const home = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
+  const installed = harnessAt(home, true);
+  if (installed) {
+    const [own, active] = [checkout(home), cwd && checkout(cwd)];
+    if (!own || !active || own.top === active.top || own.shared !== active.shared) return [installed];
+    return [harnessAt(join(active.top, relative(own.top, home)))].filter(Boolean);
+  }
+  // Installed for the user, outside any project: wherever the session is.
+  const opened = name === "claude" ? [process.env.CLAUDE_PROJECT_DIR] : Array.isArray(input.workspacePaths) ? input.workspacePaths : [];
+  for (const dir of [cwd, ...opened, process.cwd()]) {
+    const [nearest] = typeof dir === "string" && dir ? projectsAbove(dir) : [];
+    if (nearest) return [nearest];
+  }
+  return [];
+}
+
+/** What is wrong with a project, in words for the agent, or null when its records are valid. */
+function verdict({ root, lint, broken }, deadline) {
+  const damaged = (what) => `The harness installation in ${root} is not working, so its records were not checked: ${what}\n`
+    + "Restore it from version control or tell the user. Do not work around it.";
+  if (broken) return damaged(broken);
+  const result = spawnSync(process.execPath, [lint],
+    { cwd: root, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 });
+  if (result.status === 0) return null;
+  if (result.error?.code === "ETIMEDOUT") return damaged("harness-lint did not finish in time.");
+  const output = [result.stderr, result.stdout, result.error?.message].filter(Boolean).join("\n").trim();
+  const report = output.length > REPORT_CHARS ? `${output.slice(0, REPORT_CHARS)}\n… run harness-lint for the rest.` : output;
+  // A crash exits non-zero too, and telling the agent to fix its records would send it the wrong way.
+  if (!/^harness-lint: \d+ problem/m.test(result.stderr ?? "")) return damaged(`harness-lint failed.\n${report || `It ended with ${result.signal ?? result.status}.`}`);
+  return `${report}\n\nThe harness records in ${root} are not valid. Fix them before finishing, or move the task out of \`done\`.`;
+}
+
+const name = process.argv.at(-1);
+if (!Object.hasOwn(VENDORS, name)) {
   console.error(`usage: harness-gate <${Object.keys(VENDORS).join(" | ")}>`);
   process.exit(1);
 }
-
-let input;
-try { input = JSON.parse(readFileSync(0, "utf8")); } catch { /* Empty or malformed: decided below. */ }
-input = input && typeof input === "object" ? input : {};
-
-// The project this file is installed in, wherever the session happens to be. Only a gate installed
-// for the user, outside any project, has to look from the session's directories instead.
-const session = [process.env.CLAUDE_PROJECT_DIR, ...(Array.isArray(input.workspacePaths) ? input.workspacePaths : []), input.cwd, process.cwd()]
-  .filter((dir) => typeof dir === "string" && dir);
-const project = linterAt(fileURLToPath(new URL("../../", import.meta.url)))
-  ?? session.reduce((found, dir) => found ?? projectAbove(dir), null);
+const vendor = VENDORS[name];
+const input = await payload();
 
 // Already continued once. Doing it again would loop the session on a record the agent may not be
 // able to fix, so the second pass always lets it end.
-if (!project || input[vendor.continued]) {
+if (vendor.release(input)) {
   vendor.allow();
 } else {
-  const result = spawnSync(process.execPath, [project.lint], { cwd: project.root, encoding: "utf8" });
-  if (result.status === 0) {
-    vendor.allow();
-  } else {
-    const report = [result.stderr, result.stdout, result.error?.message].filter(Boolean).join("\n").trim();
-    vendor.block(`${report}\n\nThe harness records are not valid. Fix them before finishing, or move the task out of \`done\`.`);
-  }
+  const deadline = Date.now() + LINT_MS;
+  const reports = projectsFor(name, input).map((project) => verdict(project, deadline)).filter(Boolean);
+  if (reports.length) vendor.block(reports.join("\n\n"));
+  else vendor.allow();
 }
