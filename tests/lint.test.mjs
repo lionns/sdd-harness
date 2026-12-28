@@ -347,3 +347,58 @@ test("WHEN one task breaks the closure rule and the verification rule THE SYSTEM
   assert.match(stderr, /names no task-specific check/, "T-006's verification rule");
   assert.match(stderr, /3 problem\(s\)/, "one run must report every violation, not the first");
 });
+
+// D-039: "no unchecked criterion" is vacuously true of a task that never stated one.
+const bare = (harness) => task({ harness }).replace("- [x] Done.", "Nothing to check.");
+
+test("a task closed from 0.15.0 on must state a checked criterion", () => {
+  for (const harness of ["0.15.0", "0.16.2", "1.0.0"]) {
+    rejects(makeRepo({ tasks: { "T-001-a.md": bare(harness) } }),
+      "docs/tasks/T-001-a.md", /status is done but `## Acceptance Criteria` has no checked criterion/);
+  }
+  const missing = task({ harness: "0.15.0" }).replace("## Acceptance Criteria\n\n- [x] Done.\n\n", "");
+  rejects(makeRepo({ tasks: { "T-001-a.md": missing } }), "docs/tasks/T-001-a.md", /has no checked criterion/);
+
+  assert.equal(lint(makeRepo({ tasks: { "T-001-a.md": task({ harness: "0.15.0" }) } })).code, 0);
+  assert.equal(lint(makeRepo({ tasks: { "T-001-a.md": bare("0.15.0").replace("status: done", "status: doing") } })).code, 0,
+    "an open task may still be stating its criteria");
+});
+
+test("a task closed before 0.15.0 is not held to the criterion rule", () => {
+  for (const harness of ["0.2.0", "0.14.0"]) {
+    assert.equal(lint(makeRepo({ tasks: { "T-001-a.md": bare(harness) } })).code, 0, harness);
+  }
+});
+
+test("an unchecked criterion is reported once, not also as a missing one", () => {
+  const open = task({ harness: "0.15.0" }).replace("- [x] Done.", "- [ ] Done.");
+  const { code, stderr } = lint(makeRepo({ tasks: { "T-001-a.md": open } }));
+  assert.equal(code, 1);
+  assert.match(stderr, /1 acceptance criteria are still unchecked/);
+  assert.doesNotMatch(stderr, /no checked criterion/);
+});
+
+test("an id claimed by two files is rejected at any version, naming both", () => {
+  rejects(makeRepo({ tasks: { "T-001-a.md": task(), "T-001-b.md": task() } }),
+    "docs/tasks/", /id T-001 is claimed by 2 files \(T-001-a\.md, T-001-b\.md\)/);
+  rejects(makeRepo({ decisions: { "D-001-a.md": decision(), "D-001-b.md": decision() } }),
+    "docs/decisions/", /id D-001 is claimed by 2 files \(D-001-a\.md, D-001-b\.md\)/);
+});
+
+test("files with no id at all are not reported as sharing one", () => {
+  const { stderr } = lint(makeRepo({ tasks: { "a.md": "# One\n", "b.md": "# Two\n" } }));
+  assert.match(stderr, /missing YAML front-matter/);
+  assert.doesNotMatch(stderr, /claimed by/);
+});
+
+test("the criterion and unique-id rules report in one run with the rules that were there before", () => {
+  const broken = bare("0.15.0").replace("- `docs/project/brief.md`", "");
+  const { code, stderr } = lint(makeRepo({
+    tasks: { "T-001-a.md": broken, "T-001-b.md": task() },
+    decisions: { "D-001-a.md": decision(), "D-001-b.md": decision() },
+  }));
+  assert.equal(code, 1);
+  for (const expected of [/no checked criterion/, /id T-001 is claimed/, /id D-001 is claimed/, /`## Sources` is empty/]) {
+    assert.match(stderr, expected);
+  }
+});

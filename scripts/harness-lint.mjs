@@ -91,13 +91,29 @@ const changelog = changelogName();
 const traceFiles = traces();
 const TRACE_NAME = /^\d{4}-\d{2}-\d{2}_([A-Z]+-\d+)_[a-z-]+\.md$/;
 const declaredIds = specIds();
-const currentLeanRules = (version) => {
+/** True when a record's version is at or past `0.<minor>.0`: a new rule binds only later records. */
+const since = (version, minor) => {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
-  return match && (Number(match[1]) > 0 || Number(match[2]) >= 12);
+  return Boolean(match) && (Number(match[1]) > 0 || Number(match[2]) >= minor);
 };
+const currentLeanRules = (version) => since(version, 12);
 const fieldValue = (body, field) => body.match(new RegExp(`^-\\s*${field}:\\s*(.*)$`, "im"))?.[1]?.trim();
 const filled = (value) => Boolean(value && !/^(pending|\.\.\.|path\b)/i.test(value));
 const specific = (value) => filled(value) && !/^not needed\b/i.test(value);
+
+// An id shared by two files leaves every journal line, evidence file and reference to it ambiguous,
+// so this binds records of any version (D-039).
+const uniqueIds = (dir, records) => {
+  const owners = new Map();
+  for (const { id, name } of records) {
+    if (id) owners.set(id, [...(owners.get(id) ?? []), name]);
+  }
+  for (const [id, names] of owners) {
+    if (names.length > 1) fail(docsPath(dir), `id ${id} is claimed by ${names.length} files (${names.join(", ")}) — give each its own`);
+  }
+};
+uniqueIds("tasks/", tasks().map(({ name, meta }) => ({ id: meta?.id, name })));
+uniqueIds("decisions/", decisions());
 
 for (const task of tasks()) {
   const where = docsPath(`tasks/${task.name}`);
@@ -173,9 +189,13 @@ for (const task of tasks()) {
     if (task.meta.workflow !== "lean" && task.meta.id && !journalIds.has(task.meta.id)) {
       fail(where, `status is done but JOURNAL.md has no line for ${task.meta.id}`);
     }
-    const unchecked = (section(task.text, "Acceptance Criteria") ?? []).filter((l) => /^\s*-\s*\[ \]/.test(l));
+    const criteria = section(task.text, "Acceptance Criteria") ?? [];
+    const unchecked = criteria.filter((l) => /^\s*-\s*\[ \]/.test(l));
     if (unchecked.length) {
       fail(where, `status is done but ${unchecked.length} acceptance criteria are still unchecked`);
+    } else if (since(task.meta.harness, 15) && !criteria.some((l) => /^\s*-\s*\[x\]\s*\S/i.test(l))) {
+      // Nothing unchecked is not the same as something met: a task may never have stated one (D-039).
+      fail(where, "status is done but `## Acceptance Criteria` has no checked criterion");
     }
     if (!(section(task.text, "Sources") ?? []).some((l) => l.trim())) {
       fail(where, "status is done but `## Sources` is empty — a closed task must record what defined it");

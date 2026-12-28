@@ -124,10 +124,12 @@ implements: [FR-3]
 
 - **Budgets** — task, trace, decision, journal, and total harness-doc lines. The numbers live in
   `harness.json`. Hitting one means split the task; raising one is a governance change.
-- **Closure** — a `done` task needs no unchecked acceptance criterion, a nonempty `## Sources`,
-  a task-specific check in `## Verification`, and a declared `harness:` version. `standard` also
-  needs a journal line and trace; `lean` needs recorded checks, behavior evidence, resource
-  classification, and human acceptance only for product or consequential work since 0.12.
+- **Closure** — a `done` task needs its acceptance criteria checked, and at least one of them since
+  0.15; a nonempty `## Sources`; a task-specific check in `## Verification`; and a declared
+  `harness:` version. `standard` also needs a journal line and trace; `lean` needs recorded checks,
+  behavior evidence, resource classification, and human acceptance only for product or
+  consequential work since 0.12.
+- **Identity** — a task or decision id claimed by two files.
 - **Foundation** — no task past `ready` while a declared topic has no accepted decision.
 - **Traceability** — an `implements:` id that no `docs/project/*.json` declares. Ids no task
   implements are reported without failing: a backlog is not a defect.

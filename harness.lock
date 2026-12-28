@@ -3,7 +3,7 @@
   "source": "sdd-harness",
   "algorithm": "sha256",
   "files": {
-    "docs/sdd/HARNESS.md": "81432d589c8c5dc53c1108ddab6ce7d49d19971fb294597d65bdd3edb5f87199",
+    "docs/sdd/HARNESS.md": "8b40213f14982ef2ccbd72b0c8c9a2d1785cf96204fe6d513c78324b69660119",
     "docs/sdd/PROTOCOLS.md": "c80157d238f86ef490b786c55ef06a0633f495f7f241e919824a443a3aa7b52d",
     "docs/sdd/README.md": "2f27fd5f6a68df410c9ca89ee14625985ec0c0deb5e79af660a5f0d813607a3b",
     "docs/sdd/ROLES.md": "89e57d1e89b200902578ef57307a354aac8704d9eff6d95528dc4cf6e55a7fd4",
@@ -11,7 +11,7 @@
     "docs/sdd/VERSION.md": "a438624806db515a82564f6d82286fdd879f749a78bbe02e5f11fbac959b4432",
     "scripts/lib/harness.mjs": "b2050b5a5bf3e3870332a6ad9d06e109f56c2cd797370b2fe5bebfec82afa4ef",
     "scripts/harness-status.mjs": "9eeaaafdc05ab10cf41940596646919abc1ade0ba0179333a4ad3e53717b345e",
-    "scripts/harness-lint.mjs": "af0c4dd3c9dc3041ceb3dd7b298ae66830d7039d4649eb2711c4e93a1e95a139",
+    "scripts/harness-lint.mjs": "a90bfd94d3706ecd99d7df32694c5c98d66b83e6c9f8a17630ef72699f2d419c",
     "scripts/harness-evidence.mjs": "c293995c3ec21adacc67080a50372e349642dff8578239db6e0aa8377787533d",
     "pilot/README.md": "c95345f5f1e5fe4f937aebd292dbddcd505e420f7d9dc6fc79914d2bf26d66bb",
     "pilot/contract-team.md": "b9df50183cc4cc0b85fdff97f7eda174c3a64029e2b435101f2b4ff128984772",

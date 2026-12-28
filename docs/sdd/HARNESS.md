@@ -127,9 +127,10 @@ Before new implementation, run the configured checks.
 ## Final Acceptance Gate
 
 `harness-lint` enforces the mechanical half of the Definition of Done: a `done` task must have no
-unchecked criterion and a declared `harness:` version. In `standard`, it also needs a journal line,
-and under `team`, a trace file and named validator (D-013). In `lean`, it needs passing recorded
-commands, behavior evidence, residual risk, and the acceptance its task version requires.
+unchecked criterion, at least one checked since 0.15 (D-039), and a declared `harness:` version. An
+id belongs to one file. In `standard`, it also needs a journal line, and under `team`, a trace file
+and named validator (D-013). In `lean`, it needs passing recorded commands, behavior evidence,
+residual risk, and the acceptance its task version requires.
 
 Two kinds of check must both be green: the ones an agent iterates against, and at least one that
 exercises the change together with what already exists. The first kind can be made to pass by
