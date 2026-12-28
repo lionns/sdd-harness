@@ -1,6 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
-import { extname, join } from "node:path";
+import { readFileSync, readdirSync, readlinkSync, existsSync, lstatSync, realpathSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // fileURLToPath, not URL.pathname: the latter leaves percent-encoding in place, so a repo under a
@@ -65,6 +66,27 @@ export function taskBudgetSections(text) {
   return { plan: text, record: "" };
 }
 
+/** For each line, whether Markdown would render it as text rather than as part of a fenced example. */
+function rendered(lines) {
+  let fence = null;
+  return lines.map((line) => {
+    const marker = FENCE.exec(line)?.[1];
+    if (fence) {
+      // Only a bare marker closes: "```js" inside a fence is one more line of the example.
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null;
+      return false;
+    }
+    if (marker) fence = marker;
+    return !marker;
+  });
+}
+
+/** The lines outside any fence: a fenced example states nothing about the task. */
+export function outsideFences(lines) {
+  const visible = rendered(lines);
+  return lines.filter((_, i) => visible[i]);
+}
+
 const SCRIPT_EXTENSIONS = new Set([".cjs", ".js", ".mjs", ".ts", ".tsx"]);
 
 /**
@@ -115,6 +137,218 @@ export function config(root = ROOT) {
   return JSON.parse(readFileSync(join(root, "harness.json"), "utf8"));
 }
 
+/** The phases whose commands a project declares rather than the agent choosing them (D-040). */
+export const CHECK_PHASES = ["baseline", "final"];
+
+/** What is wrong with a `checks` declaration, in sentences. An empty list is valid shape: unfilled. */
+export function checksProblems(checks) {
+  if (!checks || typeof checks !== "object" || Array.isArray(checks)) {
+    return ["checks must be an object like {\"baseline\": [[\"node\", \"--run\", \"test\"]], \"final\": [[\"node\", \"--run\", \"test\"]]}"];
+  }
+  const problems = Object.keys(checks).filter((key) => !CHECK_PHASES.includes(key))
+    .map((key) => `checks.${key} is not a declared phase; use ${CHECK_PHASES.join(" or ")}`);
+  for (const phase of CHECK_PHASES) {
+    if (!Array.isArray(checks[phase])) {
+      problems.push(`checks.${phase} must be a list of commands`);
+      continue;
+    }
+    checks[phase].forEach((command, i) => {
+      if (!Array.isArray(command) || !command.length || command.some((part) => typeof part !== "string" || part.includes("\0")) || !command[0]) {
+        problems.push(`checks.${phase}[${i}] must be a command as a list of strings without NUL, like ["node", "--run", "test"]`);
+      }
+    });
+  }
+  return problems;
+}
+
+/** Git was there to ask and could not answer. Never read as "there is nothing to compare" (T-035). */
+export class GitError extends Error {}
+
+function spawnGit(cwd, args, input, extra = {}) {
+  // A hook inherits variables naming the repository it fired in; with them set, git would stop
+  // finding the one `cwd` belongs to.
+  const env = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"]) delete env[name];
+  return spawnSync("git", args, { cwd, env: { ...env, ...extra }, input, maxBuffer: 1024 ** 3 });
+}
+
+/**
+ * Runs git and returns its output byte for byte, as a latin1 string.
+ *
+ * A path is bytes to git and need not be UTF-8. Decoding it as UTF-8 would lose the ones that are
+ * not, so paths stay in this form and turn back into bytes only at the filesystem.
+ */
+function git(cwd, args, input, extra) {
+  const result = spawnGit(cwd, args, input, extra);
+  if (result.status !== 0) {
+    const why = result.error?.message ?? result.stderr.toString("utf8").trim().split("\n")[0];
+    throw new GitError(`git could not run \`${args.slice(0, 2).join(" ")}\` — ${why || `exit ${result.status}`}`);
+  }
+  return result.stdout.toString("latin1");
+}
+const bytes = (path) => Buffer.from(path, "latin1");
+const text = (output) => bytes(output).toString("utf8");
+const oneLine = (output) => output.replace(/\n$/, "");
+
+/** True when `root` or a directory above it is a git checkout, asked of the disk rather than of git. */
+export function inRepository(root = ROOT) {
+  for (let dir = realpathSync(root); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+}
+
+/**
+ * The version each task closed under, by id, for every task `HEAD` already holds as done. Null when
+ * there is no repository or no commit yet; any other failure throws.
+ *
+ * Git decides what is finished work, not the task's own claim (D-044). Keyed by id, and read from
+ * the docs directory `HEAD` itself declares, so renaming a file or that directory reopens nothing.
+ */
+export function closedAtHead(root = ROOT) {
+  if (!inRepository(root)) return null;
+  const head = spawnGit(root, ["rev-parse", "--verify", "-q", "HEAD"]);
+  if (head.status === 1) return null;
+  if (head.status !== 0) git(root, ["rev-parse", "--verify", "HEAD"]);
+  let docs = DEFAULT_PATHS.docs;
+  if (git(root, ["ls-tree", "HEAD", "--", "harness.json"])) {
+    try {
+      docs = pathsFrom(JSON.parse(text(git(root, ["show", "HEAD:./harness.json"])))).docs;
+    } catch (error) {
+      if (error instanceof GitError) throw error; // Otherwise it was not JSON: the default stands.
+    }
+  }
+  const blobs = git(root, ["ls-tree", "-z", "HEAD", "--", `${docs}/tasks/`]).split("\0")
+    .filter((entry) => entry.endsWith(".md")).map((entry) => entry.split("\t")[0].split(" "))
+    .filter(([, type]) => type === "blob").map(([, , id]) => id);
+  const closed = new Map();
+  if (!blobs.length) return closed;
+  const output = git(root, ["cat-file", "--batch"], `${blobs.join("\n")}\n`);
+  // Each object is `<sha> <type> <size>\n<contents>\n`, the size in bytes: one per latin1 character.
+  for (let start = 0; start < output.length;) {
+    const end = output.indexOf("\n", start);
+    const size = Number(output.slice(start, end).split(" ")[2]);
+    if (!Number.isInteger(size)) throw new GitError(`git could not read a task HEAD holds — ${output.slice(start, end)}`);
+    const meta = frontMatter(text(output.slice(end + 1, end + 1 + size)));
+    if (meta?.status === "done" && meta.id) closed.set(String(meta.id), String(meta.harness ?? ""));
+    start = end + size + 2;
+  }
+  return closed;
+}
+
+/** A path as `git hash-object --stdin-paths` reads one: C-quoted when a bare line would misread. */
+const stdinPath = (path) => (/^"|[\r\n]/.test(path)
+  ? `"${path.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r")}"` : path);
+
+/** What is at a path, or null when nothing is: a parent that became a file counts as nothing. */
+function statOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+    throw error;
+  }
+}
+
+/** Where the repository around `root` starts, and which of its paths are this project's records. */
+function layout(root) {
+  const top = oneLine(git(root, ["rev-parse", "--show-toplevel"]));
+  const prefix = oneLine(git(root, ["rev-parse", "--show-prefix"]));
+  const docs = `${prefix}${docsPath("", root)}`;
+  const records = ["tasks", "decisions", "traces", "evidence"].map((dir) => `${docs}/${dir}/`);
+  const ours = (path) => {
+    // On a disk that ignores case, `Docs` opens the `docs` git tracks, and no record would match.
+    const spelled = path.slice(0, docs.length);
+    if (path[docs.length] === "/" && spelled !== docs && spelled.toLowerCase() === docs.toLowerCase()) {
+      const [there, configured] = [spelled, docs].map((dir) => statOrNull(bytes(`${top}/${dir}`)));
+      if (there && configured && there.ino === configured.ino && there.dev === configured.dev) {
+        throw new GitError(`git tracks \`${text(spelled)}\`, but harness.json reads it as \`${text(docs)}\` — use the spelling git tracks`);
+      }
+    }
+    return path === `${prefix}STATUS.md` || path === `${prefix}JOURNAL.md` || records.some((dir) => path.startsWith(dir));
+  };
+  return { top, topDir: text(top), prefix, ours };
+}
+
+/**
+ * The index a commit in progress is using, when a hook is asking and it belongs to this repository.
+ * `git commit -a` prepares one of its own, and judging the ordinary one would refuse honest work.
+ */
+function commitIndex(root, topDir) {
+  const given = process.env.GIT_INDEX_FILE;
+  if (!given) return {};
+  const gitDir = text(oneLine(git(root, ["rev-parse", "--absolute-git-dir"])));
+  const file = resolve(topDir, given);
+  try {
+    return realpathSync(dirname(file)) === realpathSync(gitDir) ? { GIT_INDEX_FILE: file } : {};
+  } catch {
+    return {}; // Somewhere that does not exist is not this repository's index.
+  }
+}
+
+/**
+ * The code paths where a commit would hold something other than the working tree (D-045).
+ *
+ * Unstaged work is ordinary, so only a path staged with other contents counts, until `task`, a file
+ * name under the tasks directory, is itself staged as done. From then on the commit being prepared
+ * carries the closure, and every path has to match, new files included.
+ */
+export function stagedElsewhere(task, root = ROOT) {
+  const { topDir, prefix, ours } = layout(root);
+  const env = { ...commitIndex(root, topDir), GIT_OPTIONAL_LOCKS: "0" };
+  const list = (...args) => git(topDir, args, undefined, env).split("\0").filter((path) => path && !ours(path));
+  const diff = ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-relative", "--ignore-submodules=dirty"];
+  const unstaged = list(...diff);
+
+  const record = `${text(prefix)}${docsPath(`tasks/${task}`, root)}`;
+  const [entry] = git(topDir, ["--literal-pathspecs", "ls-files", "-s", "-z", "--", record], undefined, env).split("\0");
+  const meta = entry ? frontMatter(text(git(topDir, ["cat-file", "blob", entry.split(" ")[1]]))) : null;
+  if (meta?.status === "done") {
+    return [...unstaged, ...list("ls-files", "-o", "-z", "--exclude-standard")].map(text).sort();
+  }
+  const staged = new Set(unstaged.length ? list(...diff, "--cached") : []);
+  return unstaged.filter((path) => staged.has(path)).map(text).sort();
+}
+
+/**
+ * One hash naming the code in the working tree, or null outside a repository (D-041).
+ *
+ * It covers the path and git blob id of every tracked or unignored file, so staging or committing
+ * the same bytes does not change it. The whole repository counts, not only the directory the harness
+ * is in: a package's checks may read its siblings. This project's own records are left out, since
+ * writing the outcome of a task must not void the evidence for it. A nested repository or submodule
+ * counts by the commit it is on, so uncommitted edits inside one are not seen.
+ */
+export function fingerprint(root = ROOT) {
+  if (!inRepository(root)) return null;
+  const { top, topDir, ours } = layout(root);
+
+  const ids = new Map();
+  const files = [];
+  for (const path of new Set(git(topDir, ["ls-files", "-z", "-co", "--exclude-standard"]).split("\0"))) {
+    if (!path || ours(path)) continue;
+    const full = bytes(`${top}/${path}`);
+    const stat = statOrNull(full);
+    if (!stat) continue; // Tracked but gone: its absence is what the hash records.
+    if (stat.isSymbolicLink()) ids.set(path, `link ${readlinkSync(full, "latin1")}`);
+    else if (!stat.isDirectory()) files.push(path);
+    // A directory listed by name is a nested repository, unless it merely replaced a tracked file.
+    else if (statOrNull(bytes(`${top}/${path}/.git`))) {
+      const dir = text(`${top}/${path}`);
+      const nested = spawnGit(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
+      // Status 1 is git's answer for "no commit yet"; anything else is git failing to answer.
+      if (nested.status > 1 || nested.status === null) git(dir, ["rev-parse", "--verify", "HEAD"]);
+      ids.set(path, `repo ${nested.status === 0 ? nested.stdout.toString("latin1").trim() : "without a commit"}`);
+    }
+  }
+  const blobs = git(topDir, ["hash-object", "--stdin-paths"], bytes(files.map((path) => `${stdinPath(path)}\n`).join(""))).split("\n");
+  files.forEach((path, i) => ids.set(path, blobs[i]));
+
+  const hash = createHash("sha256");
+  for (const path of [...ids.keys()].sort()) hash.update(`${path}\0${ids.get(path)}\0`, "latin1");
+  return hash.digest("hex");
+}
+
 /** Where a project keeps its records and scripts when `harness.json` does not say (D-038). */
 export const DEFAULT_PATHS = { docs: "docs", scripts: "scripts" };
 
@@ -129,12 +363,15 @@ export const PATH_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
  * defaults: the linter reports that problem itself, and a reader here must not crash first.
  */
 export function paths(root = ROOT) {
-  let declared = {};
   try {
-    declared = config(root).paths ?? {};
+    return pathsFrom(config(root));
   } catch {
-    declared = {};
+    return { ...DEFAULT_PATHS };
   }
+}
+
+function pathsFrom(cfg) {
+  const declared = cfg?.paths ?? {};
   const pick = (key) => (typeof declared[key] === "string" && PATH_NAME.test(declared[key]) ? declared[key] : DEFAULT_PATHS[key]);
   return { docs: pick("docs"), scripts: pick("scripts") };
 }
@@ -177,11 +414,11 @@ export function frontMatter(text) {
 /** Returns the lines of a `## <name>` section, excluding its heading. */
 export function section(text, name) {
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => l.trim().toLowerCase() === `## ${name.toLowerCase()}`);
+  const visible = rendered(lines);
+  const start = lines.findIndex((l, i) => visible[i] && l.trim().toLowerCase() === `## ${name.toLowerCase()}`);
   if (start === -1) return null;
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => /^## /.test(l));
-  return end === -1 ? rest : rest.slice(0, end);
+  const end = lines.findIndex((l, i) => i > start && visible[i] && /^## /.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end);
 }
 
 export function tasks(root = ROOT) {

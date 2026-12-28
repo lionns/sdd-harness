@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.14.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.15.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -35,9 +35,9 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |
 | `--scripts-dir` | names the scripts directory the same way. Init refuses a name that differs from an existing directory only in letter case |
 
-You get `docs/sdd/`, blank specification templates in `docs/project/`, the two enforcement scripts,
+You get `docs/sdd/`, blank specification templates in `docs/project/`, the three enforcement scripts,
 `harness.json`, and an `AGENTS.md` telling the agent to read `STATUS.md` first. Standard installs
-also get `JOURNAL.md`; lean installs get the evidence script and `pilot/` guide. Both start lint-clean.
+also get `JOURNAL.md`; lean installs get the `pilot/` guide. Both start lint-clean.
 
 To test the four lean changes in a separate project, install with `--workflow=lean` and read
 [`pilot/README.md`](pilot/README.md). It gives a compact task contract, records executed checks,
@@ -86,19 +86,49 @@ citing the file that proves each, then declares them.
 The `tests` decision matters most: it is what makes the baseline gate mean something instead of
 passing trivially because nothing is configured yet.
 
+## Then: declare your checks
+
+A task closes on what its checks did, not on what its record says they did. Name the commands once:
+
+```json
+"checks": {
+  "baseline": [["node", "--run", "test"]],
+  "final": [["node", "--run", "test"], ["node", "--run", "test:integration"]]
+}
+```
+
+Commands start without a shell. `node --run <script>` runs a `package.json` script on every platform;
+on Windows `npm` is a `.cmd` file that cannot be started this way. Unlike `npm test`, it skips `pretest`
+and `posttest`: list those as commands of their own if your checks depend on them.
+
+A new install declares both lists empty, and an empty list blocks closing a task. `--adopt` and
+projects from before 0.15 declare none, which keeps the earlier rules and prints a notice until you
+do. The commands live in a governed file, so weakening one shows up in a diff that needs approval.
+
+This catches shortcuts and mistakes, not someone set on getting around it. It does not see:
+
+- an evidence file edited by hand, or checks redefined halfway through a task;
+- uncommitted edits inside a submodule, which counts by the commit it is on;
+- one command that changes code and puts it back before it ends;
+- a closure committed before the linter ran on it.
+
+Run the same commands in CI to cover them.
+
 ## The loop
 
 Once the foundation exists, every task follows these gates.
 
 1. **Read** `STATUS.md`, `harness.json`, and the task file. That is the whole context for most work.
-2. **Baseline gate.** Run the checks in `docs/project/quality-gates.md`. Red means the task is
-   `blocked`, not started — unless the task is to fix the baseline.
+2. **Baseline gate.** `node scripts/harness-evidence.mjs T-004 baseline` runs the commands
+   `harness.json` declares and records what happened. Red means the task is `blocked`, not started —
+   unless the task is to fix the baseline.
 3. **Implement** only what the task scopes.
 4. **Final gate.** Same checks, green, plus a check specific to this change and at least one that
-   exercises it against what already exists.
+   exercises it against what already exists: `… T-004 task-specific -- <command>`, then
+   `… T-004 final`.
 5. **Close.** Fill `## Outcome`, obtain human acceptance when the task requires it, set `status: done`, and
    regenerate `STATUS.md`. In `standard`, also record the trace and append one journal line.
-   In `lean`, keep the executed-check file and observable behavior evidence.
+   In `lean`, keep observable behavior evidence. Both keep the executed-check file.
 
 A task is a file with its state in the front-matter and nowhere else:
 
@@ -124,10 +154,19 @@ implements: [FR-3]
 
 - **Budgets** — task, trace, decision, journal, and total harness-doc lines. The numbers live in
   `harness.json`. Hitting one means split the task; raising one is a governance change.
-- **Closure** — a `done` task needs no unchecked acceptance criterion, a nonempty `## Sources`,
-  a task-specific check in `## Verification`, and a declared `harness:` version. `standard` also
-  needs a journal line and trace; `lean` needs recorded checks, behavior evidence, resource
-  classification, and human acceptance only for product or consequential work since 0.12.
+- **Closure** — a `done` task needs its acceptance criteria checked, and at least one of them since
+  0.15; a nonempty `## Sources`; a task-specific check in `## Verification`; and a declared
+  `harness:` version. `standard` also needs a journal line and trace; `lean` needs recorded checks,
+  behavior evidence, resource classification, and human acceptance only for product or
+  consequential work since 0.12.
+- **Checks** — since 0.15, with `checks` declared, a closure without a passing recorded baseline,
+  task-specific, and final run, or whose final run was not the declared one.
+- **Freshness** — a new closure whose code changed during or after its recorded checks. In a monorepo
+  the whole repository counts, because a package's checks may read its siblings.
+- **Staging** — a new closure while a file is staged with other contents than were checked, or, once
+  the closure itself is staged, while any code it was checked with is not.
+- **Version** — a new closure that declares an older version than the project's to avoid its rules.
+- **Identity** — a task or decision id claimed by two files.
 - **Foundation** — no task past `ready` while a declared topic has no accepted decision.
 - **Traceability** — an `implements:` id that no `docs/project/*.json` declares. Ids no task
   implements are reported without failing: a backlog is not a defect.
@@ -139,6 +178,7 @@ implements: [FR-3]
 npm run check                     # tests, regenerate, lint — in that order
 node scripts/harness-status.mjs   # regenerate STATUS.md and the decision index
 node scripts/harness-lint.mjs     # enforce; exit 1 on any violation
+node scripts/harness-evidence.mjs # run a task's checks and record the result
 npm run init -- <dir> --project=x # install into another repository
 npm test                          # this repo's own suite
 ```
@@ -146,7 +186,7 @@ npm test                          # this repo's own suite
 ## Where things live
 
 ```
-harness.json          version, profile, foundation topics, record budgets
+harness.json          version, profile, foundation topics, declared checks, record budgets
 AGENTS.md             what the agent reads first; CLAUDE.md is a pointer to it
 STATUS.md             generated — all work in standard; active work and pending decisions in lean
 JOURNAL.md            standard only — append-only, one line per closed task
@@ -154,6 +194,7 @@ docs/sdd/             the harness: README (routing), HARNESS, ROLES, PROTOCOLS, 
 docs/project/         your specifications — brief, requirements, architecture, quality gates
 docs/tasks/           one file per task
 docs/decisions/       one file per decision, immutable once accepted, generated index
+docs/evidence/        one file per task: the checks that ran and their exit codes
 docs/traces/          standard team profile only; standard solo keeps the trace inline
 ```
 

@@ -1,8 +1,11 @@
 # Quality Gates
 
-Commands run from the repo root. Name the real commands — the harness gates invoke these verbatim.
+Commands run from the repo root. Name the real commands.
 
 ## Baseline Checks
+
+The harness runs what `harness.json` declares under `checks`, not this file. These tables say what
+each command covers; keep the two in step.
 
 Run these before starting new implementation. Any required failure blocks the task.
 

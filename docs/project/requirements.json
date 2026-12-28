@@ -110,6 +110,31 @@
       "id": "FR-19",
       "statement": "An adopting project may name its documentation and scripts directories in harness.json; every script, hook, and lock resolves them there, and installation refuses a directory that differs only in letter case.",
       "sources": ["D-038"]
+    },
+    {
+      "id": "FR-20",
+      "statement": "A closed task states at least one acceptance criterion, and every task or decision id belongs to exactly one file.",
+      "sources": ["D-039"]
+    },
+    {
+      "id": "FR-21",
+      "statement": "A project declares its baseline and final checks in harness.json; the harness runs them, and a task closes only on their recorded success.",
+      "sources": ["D-040"]
+    },
+    {
+      "id": "FR-22",
+      "statement": "Recorded evidence identifies the code it checked, and does not support closing a task after that code changes.",
+      "sources": ["D-041"]
+    },
+    {
+      "id": "FR-23",
+      "statement": "One turn-end gate serves Claude Code, Codex, and Antigravity through adapters that hold no rules, from any directory of the project.",
+      "sources": ["D-042"]
+    },
+    {
+      "id": "FR-24",
+      "statement": "Every supported agent loads the same rules and the same skills, each maintained in one source.",
+      "sources": ["D-043"]
     }
   ],
   "nonFunctional": [

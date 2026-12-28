@@ -4,6 +4,9 @@ Commands run from the repo root. No dependencies to install — Node >= 24 only.
 
 ## Baseline Checks
 
+The harness runs what `harness.json` declares under `checks`, `node --run check` for both phases, through
+`node scripts/harness-evidence.mjs <task> baseline|final`. The tables say what that covers.
+
 Run these before starting new implementation.
 
 | Check | Command or Procedure | Required | Notes |
@@ -36,6 +39,10 @@ skipping, or narrowing any of them to reach green is a defect (`docs/sdd/ROLES.m
 
 `npm run check` regenerates `STATUS.md` before linting, because `harness-lint` fails if it is stale.
 Run `npm test` first: it exercises the scripts that `check` then relies on.
+
+CI (`.github/workflows/check.yml`) runs the linter and `node --run check` on every pull request and on
+`main`, on Linux, macOS, and Windows. It covers what no local gate sees: a closure committed before the
+linter ran, and evidence edited by hand (D-041, D-045).
 
 ## Manual Validation
 

@@ -1,5 +1,5 @@
 {
-  "harness": "0.14.0",
+  "harness": "0.15.0",
   "profile": "solo",
   "workflow": "standard",
   "project": "sdd-harness",
@@ -10,6 +10,14 @@
     "deploy",
     "tests"
   ],
+  "checks": {
+    "baseline": [
+      ["node", "--run", "check"]
+    ],
+    "final": [
+      ["node", "--run", "check"]
+    ]
+  },
   "budgets": {
     "taskPlanLines": 120,
     "taskRecordLines": 60,

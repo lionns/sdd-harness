@@ -5,7 +5,7 @@
  *   node scripts/harness-init.mjs <target> --project=<name> [--profile=solo|team] [--force]
  *     [--docs-dir=<name>] [--scripts-dir=<name>]
  *
- * Copies the harness documents, the specification templates, and the two enforcement scripts, then
+ * Copies the harness documents, the specification templates, and the three enforcement scripts, then
  * generates STATUS.md so the result is lint-clean on arrival. Never overwrites without --force, and
  * never copies itself: this script is useless inside an installed project.
  */
@@ -16,7 +16,7 @@ import { ROOT, config, FOUNDATION_TOPICS, DEFAULT_PATHS, PATH_NAME } from "./lib
 import { manifest } from "./harness-manifest.mjs";
 
 const PROFILES = ["solo", "team"];
-const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs"];
+const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs"];
 const WORKFLOWS = ["standard", "lean"];
 
 
@@ -66,6 +66,9 @@ export function plan({ project, profile, workflow = "standard", adopt = false, r
   const harness = { ...JSON.parse(readFileSync(join(root, "templates/harness.json"), "utf8")), project, profile, workflow };
   harness.harness = version;
   harness.foundation = adopt ? [] : FOUNDATION_TOPICS;
+  // Empty lists block closure until the project fills them. An adopted repository declares none, so
+  // work already in flight does not go red on arrival (D-040).
+  if (adopt) delete harness.checks;
   // Declared only when it differs, so a default install writes the same harness.json as before.
   if (paths.docs !== DEFAULT_PATHS.docs || paths.scripts !== DEFAULT_PATHS.scripts) harness.paths = { ...paths };
   const files = [
@@ -95,7 +98,6 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
     .map(([key, name, existing]) => `"${existing}/" differs from "${name}/" only in letter case — pass --${key}-dir=${existing}`);
   if (clashes.length) throw new Error(`${clashes.length} directory name(s) collide:\n  ${clashes.join("\n  ")}`);
   const files = plan({ project, profile, workflow, adopt, paths });
-  const scripts = workflow === "lean" ? [...SCRIPTS, "harness-evidence.mjs"] : SCRIPTS;
   const docs = (sub) => `${paths.docs}/${sub}`;
   const bin = (sub) => `${paths.scripts}/${sub}`;
   const trees = [
@@ -113,7 +115,7 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
   const collisions = force ? [] : [
     ...files.map(([path]) => path),
     ...trees.map(([, to]) => to),
-    ...scripts.map((s) => bin(s)),
+    ...SCRIPTS.map((s) => bin(s)),
     "harness.lock",
   ].filter((path) => existsSync(join(target, path)));
   if (collisions.length) {
@@ -121,7 +123,7 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
   }
 
   for (const [from, to] of trees) cpSync(join(ROOT, from), join(target, to), { recursive: true });
-  for (const script of scripts) cpSync(join(ROOT, "scripts", script), join(target, bin(script)));
+  for (const script of SCRIPTS) cpSync(join(ROOT, "scripts", script), join(target, bin(script)));
 
   // Before the files: the brownfield seed task lands inside `docs/tasks/`, which does not exist yet.
   const empty = [docs("tasks"), docs("decisions"), ...(profile === "team" && workflow !== "lean" ? [docs("traces")] : [])];
@@ -144,7 +146,7 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
   return [
     ...files.map(([p]) => p),
     ...trees.map(([, t]) => `${t}/`),
-    ...scripts.map((s) => bin(s)),
+    ...SCRIPTS.map((s) => bin(s)),
     ...empty.map((d) => `${d}/`),
     "harness.lock",
     "STATUS.md",
@@ -196,10 +198,12 @@ try {
     } catch {
       console.log("\n  Not a git repository yet. After `git init`, run:  git config core.hooksPath .githooks");
     }
+    // Windows has no executable bit, so git records the hook without one and ignores it elsewhere.
+    if (process.platform === "win32") console.log("  So the hook also runs on macOS and Linux:  git add --chmod=+x .githooks/pre-push");
   }
   console.log(adopt
-    ? "\nNext: work T-001. Record what this codebase already decides, one accepted decision per topic, then declare them in harness.json."
-    : `\nNext: fill docs/project/brief.md, then settle the foundation — one accepted decision per topic in ${FOUNDATION_TOPICS.join(", ")}. No task leaves \`ready\` until they exist.`);
+    ? "\nNext: work T-001. Record what this codebase already decides, one accepted decision per topic, then declare them and this project's `checks` in harness.json."
+    : `\nNext: declare this project's \`checks\` in harness.json, fill docs/project/brief.md, then settle the foundation — one accepted decision per topic in ${FOUNDATION_TOPICS.join(", ")}. No task leaves \`ready\` until they exist.`);
   if (workflow === "lean") console.log("  Ask the human about operating constraints and consequential choices; read pilot/README.md, then copy pilot/contract.md for the next task.");
 } catch (error) {
   console.error(`harness-init: ${error.message}`);

@@ -2,13 +2,16 @@
 
 # Status — sdd-harness
 
-Harness `0.14.0` · profile `solo`
+Harness `0.15.0` · profile `solo`
 
 ## Tasks
 
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
+| [T-032](docs/tasks/T-032-gate-adapters.md) | `ready` | Make one gate check harness records at the end of a turn in Claude Code, Codex, and Antigravity, from any directory of the project. |
+| [T-033](docs/tasks/T-033-one-source-for-skills.md) | `ready` | Make CLAUDE.md import AGENTS.md, and install the same three skills where each supported agent looks for them. |
+| [T-034](docs/tasks/T-034-prove-agents-live.md) | `ready` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -36,6 +39,12 @@ Harness `0.14.0` · profile `solo`
 | [T-026](docs/tasks/T-026-risk-based-lean-delivery.md) | `done` | Let agents close routine work with evidence while humans validate product behavior and approve consequential choices and releases. |
 | [T-027](docs/tasks/T-027-passive-task-usage.md) | `done` | Make task token measurement reproducible from existing logs without asking an agent to estimate usage. |
 | [T-028](docs/tasks/T-028-configurable-harness-paths.md) | `done` | A project whose documentation and scripts live in differently named directories, such as Docs/ and Scripts/, runs every harness script, hook and lock check on a case-sensitive filesystem. |
+| [T-029](docs/tasks/T-029-criteria-and-unique-ids.md) | `done` | Make harness-lint reject a closed task that states no acceptance criterion, and any id claimed by two files. |
+| [T-030](docs/tasks/T-030-run-declared-checks.md) | `done` | Make closing a task depend on the recorded result of commands declared in harness.json, in both workflows. |
+| [T-031](docs/tasks/T-031-bind-evidence-to-code.md) | `done` | Make evidence stop counting once the code it checked has changed, then release T-029 to T-031 as 0.15.0. |
+| [T-035](docs/tasks/T-035-independent-review-0-15.md) | `done` | Reproduce the findings Codex reported on pull request 5, and fix the confirmed ones before 0.15.0 is merged. |
+| [T-036](docs/tasks/T-036-second-review-0-15.md) | `done` | Fix what the second Codex review found in the fixes of T-035, and stop a closure from being committed with unchecked code. |
+| [T-037](docs/tasks/T-037-ci-on-three-platforms.md) | `done` | Run this repository's checks on every platform an adopter may use, and fix what fails there. |
 
 ## Next
 
@@ -47,10 +56,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
-- 2026-09-30 | T-028 | done | adopters name docs and scripts directories; init refuses case-only collisions | 26 files | tests 144/144, case-sensitive 144/144, lint clean | D-038
-- 2026-09-29 | T-027 | done | passive session-to-task usage collection prioritized for the lean pilot | 26 files | tests 138/138, lint clean | D-037
-- 2026-09-26 | T-026 | done | lean validation follows product impact, consequential choices, and measured resource paths | 37 files | tests 127/127, lint clean | D-036
-- 2026-09-26 | T-025 | done | lean installs omit redundant records and shorten startup context | 38 files | tests 121/121, lint clean | D-035
-- 2026-09-26 | T-023 | done | opt-in lean workflow ready for fresh-project trials | 32 files | tests 118/118, lint clean | D-034
+- 2026-12-28 | T-037 | done | CI on Linux, macOS, and Windows; two CRLF defects fixed | 16 files | tests 208/209, 1 skipped, CI green | -
+- 2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045
+- 2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -
+- 2026-12-28 | T-031 | done | evidence names the code it checked; 0.15.0 ready to release | 18 files | tests 178/178, lint clean | D-041
+- 2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

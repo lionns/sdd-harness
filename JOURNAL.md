@@ -31,3 +31,9 @@
 2026-09-26 | T-026 | done | lean validation follows product impact, consequential choices, and measured resource paths | 37 files | tests 127/127, lint clean | D-036
 2026-09-29 | T-027 | done | passive session-to-task usage collection prioritized for the lean pilot | 26 files | tests 138/138, lint clean | D-037
 2026-09-30 | T-028 | done | adopters name docs and scripts directories; init refuses case-only collisions | 26 files | tests 144/144, case-sensitive 144/144, lint clean | D-038
+2026-12-28 | T-029 | done | closure needs a checked criterion; an id belongs to one file | 5 files | tests 150/150, lint clean | D-039
+2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
+2026-12-28 | T-031 | done | evidence names the code it checked; 0.15.0 ready to release | 18 files | tests 178/178, lint clean | D-041
+2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -
+2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045
+2026-12-28 | T-037 | done | CI on Linux, macOS, and Windows; two CRLF defects fixed | 16 files | tests 208/209, 1 skipped, CI green | -

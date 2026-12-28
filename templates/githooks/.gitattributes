@@ -1,0 +1,2 @@
+# The shell cannot run this file with CRLF, which git for Windows writes by default.
+pre-push text eol=lf

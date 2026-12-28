@@ -7,17 +7,23 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   ROOT, config, tasks, decisions, journal, traces, knownVersions, changelogName, specIds, section, sddDocLines, lineCount, fileHash,
-  budgetContractProblems, taskBudgetSections, docsPath, scriptsPath,
-  TASK_STATES, DECISION_STATES, PATH_NAME,
+  budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint, inRepository, outsideFences, stagedElsewhere, GitError,
+  TASK_STATES, DECISION_STATES, PATH_NAME, CHECK_PHASES,
 } from "./lib/harness.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
 
 const problems = [];
 const fail = (where, message) => problems.push({ where, message });
+const notices = [];
 
 const cfg = config();
 const budgets = cfg.budgets ?? {};
 const PROFILES = ["solo", "team"];
+// Everything that depends on the version reads it as x.y.z, so anything else would quietly switch
+// those rules off instead of failing.
+if (typeof cfg.harness !== "string" || !/^\d+\.\d+\.\d+$/.test(cfg.harness)) {
+  fail("harness.json", `harness must be a version like "0.15.0", got ${JSON.stringify(cfg.harness)}`);
+}
 const REQUIRED_META = ["id", "title", "status", "profile", "harness", "goal"];
 
 for (const message of budgetContractProblems(budgets)) {
@@ -84,6 +90,23 @@ if (cfg.paths !== undefined) {
   }
 }
 
+/** Runs a question git has to answer. A failure is a problem of its own, once, not a missing answer. */
+let gitFailed = false;
+const askGit = (question) => {
+  try {
+    return question();
+  } catch (error) {
+    if (!(error instanceof GitError) && !error.code) throw error;
+    if (!gitFailed) fail("git", `${error.message} — new closures cannot be compared until it can`);
+    gitFailed = true;
+    return undefined;
+  }
+};
+
+const checksDeclared = cfg.checks !== undefined;
+const checksWrong = checksDeclared ? checksProblems(cfg.checks) : [];
+for (const message of checksWrong) fail("harness.json", message);
+
 const decisionIds = new Set(decisions().map((d) => d.id));
 const journalIds = new Set(journal().map((e) => e.line.split("|")[1]?.trim()));
 const versions = knownVersions();
@@ -91,13 +114,63 @@ const changelog = changelogName();
 const traceFiles = traces();
 const TRACE_NAME = /^\d{4}-\d{2}-\d{2}_([A-Z]+-\d+)_[a-z-]+\.md$/;
 const declaredIds = specIds();
-const currentLeanRules = (version) => {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
-  return match && (Number(match[1]) > 0 || Number(match[2]) >= 12);
+/** True when a record's version is at or past `0.<minor>.0`: a new rule binds only later records. */
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const since = (version, minor) => {
+  const match = typeof version === "string" ? VERSION.exec(version) : null;
+  return Boolean(match) && (Number(match[1]) > 0 || Number(match[2]) >= minor);
 };
+const currentLeanRules = (version) => since(version, 12);
+/** The entries of a phase's latest run: one invocation stamps every command it ran alike (D-040). */
+const lastRun = (records, phase) => {
+  const last = records.findLast((item) => item?.phase === phase);
+  return last?.at === undefined ? [last].filter(Boolean) : records.filter((item) => item?.phase === phase && item.at === last.at);
+};
+/** True when `version` comes before `other`; false when either is not x.y.z. */
+const older = (version, other) => {
+  const [a, b] = [version, other].map((value) => VERSION.exec(value ?? "")?.slice(1).map(Number));
+  const at = a && b ? a.findIndex((part, i) => part !== b[i]) : -1;
+  return at !== -1 && a[at] < b[at];
+};
+const passed = (record) => record.exitCode === 0 && Array.isArray(record.command) && record.command.length > 0;
 const fieldValue = (body, field) => body.match(new RegExp(`^-\\s*${field}:\\s*(.*)$`, "im"))?.[1]?.trim();
 const filled = (value) => Boolean(value && !/^(pending|\.\.\.|path\b)/i.test(value));
 const specific = (value) => filled(value) && !/^not needed\b/i.test(value);
+
+// An id shared by two files leaves every journal line, evidence file and reference to it ambiguous,
+// so this binds records of any version (D-039).
+const uniqueIds = (dir, records) => {
+  const owners = new Map();
+  for (const { id, name } of records) {
+    if (id) owners.set(id, [...(owners.get(id) ?? []), name]);
+  }
+  for (const [id, names] of owners) {
+    if (names.length > 1) fail(docsPath(dir), `id ${id} is claimed by ${names.length} files (${names.join(", ")}) — give each its own`);
+  }
+};
+uniqueIds("tasks/", tasks().map(({ name, meta }) => ({ id: meta?.id, name })));
+uniqueIds("decisions/", decisions());
+
+// Which closures are finished work is git's answer, not the task's claim (D-044). Asked only when a
+// task could be affected, so a project on older versions never pays for it or hears about it.
+const closing = tasks().filter((t) => t.meta?.status === "done");
+const versioned = since(cfg.harness, 15) && closing.length > 0;
+let currentCode; // Hashing the tree is only worth its time when a new closure has to be compared.
+const held = versioned ? askGit(() => closedAtHead()) : new Map();
+// Before the first commit nothing says which closures are finished, so each is held to what can be
+// checked without one: its order, the declared commands, and what is staged (D-045).
+const unborn = held === null && inRepository();
+if (held === null) {
+  notices.push("no git commit to compare with — a closure's declared version and checks were not compared with harness.json (D-044)");
+}
+if (since(cfg.harness, 15) && !checksDeclared) {
+  notices.push("harness.json declares no `checks` — closing a standard task does not prove its checks ran (D-040)");
+}
+if (checksDeclared && !checksWrong.length && closing.some((t) => since(t.meta.harness, 15))) {
+  for (const phase of CHECK_PHASES.filter((name) => !cfg.checks[name].length)) {
+    fail("harness.json", `\`checks.${phase}\` is empty — declare the commands this project closes tasks on`);
+  }
+}
 
 for (const task of tasks()) {
   const where = docsPath(`tasks/${task.name}`);
@@ -168,14 +241,29 @@ for (const task of tasks()) {
     }
   }
 
+  // Finished work keeps the version it closed under. Moving it up to the current one is closing it
+  // again, under the current rules; moving it anywhere else would only shed rules.
+  const heldVersion = held?.get(String(task.meta.id));
+  const isNewClosure = versioned && Boolean(held) && task.meta.status === "done" && heldVersion !== task.meta.harness;
+  if (isNewClosure && heldVersion !== undefined
+      && (task.meta.harness !== cfg.harness || older(task.meta.harness, heldVersion))) {
+    fail(where, `HEAD holds this closure under harness ${heldVersion} — restore that version, or close the task again under ${cfg.harness} (D-044)`);
+  } else if (isNewClosure && task.meta.harness && task.meta.harness !== cfg.harness) {
+    fail(where, `closes under harness ${task.meta.harness}, but the project runs ${cfg.harness} — declare the current version and meet its rules (D-044)`);
+  }
+
   // Closure integrity: `done` is a claim the Definition of Done makes checkable (D-013).
   if (task.meta.status === "done") {
     if (task.meta.workflow !== "lean" && task.meta.id && !journalIds.has(task.meta.id)) {
       fail(where, `status is done but JOURNAL.md has no line for ${task.meta.id}`);
     }
-    const unchecked = (section(task.text, "Acceptance Criteria") ?? []).filter((l) => /^\s*-\s*\[ \]/.test(l));
+    const criteria = outsideFences(section(task.text, "Acceptance Criteria") ?? []);
+    const unchecked = criteria.filter((l) => /^\s*-\s*\[ \]/.test(l));
     if (unchecked.length) {
       fail(where, `status is done but ${unchecked.length} acceptance criteria are still unchecked`);
+    } else if (since(task.meta.harness, 15) && !criteria.some((l) => /^\s*-\s*\[x\]\s*\S/i.test(l))) {
+      // Nothing unchecked is not the same as something met: a task may never have stated one (D-039).
+      fail(where, "status is done but `## Acceptance Criteria` has no checked criterion");
     }
     if (!(section(task.text, "Sources") ?? []).some((l) => l.trim())) {
       fail(where, "status is done but `## Sources` is empty — a closed task must record what defined it");
@@ -229,22 +317,68 @@ for (const task of tasks()) {
       } else if (!/^-\s*Human decision:\s*accepted by\s+\S/im.test(outcome)) {
         fail(where, "lean closure needs - Human decision: accepted by <person> in ## Outcome");
       }
-      const evidencePath = join(ROOT, docsPath(`evidence/${task.meta.id}.json`));
+    }
+    // Lean always closed on recorded checks; since 0.15 so does any task once the project declares
+    // them. A standard closure from before the declaration is history and has no file to show.
+    const lean = task.meta.workflow === "lean";
+    const closure = lean ? "lean closure" : "closure";
+    const evidencePath = join(ROOT, docsPath(`evidence/${task.meta.id}.json`));
+    if (lean || (checksDeclared && since(task.meta.harness, 15)
+        && (existsSync(evidencePath) || !held || isNewClosure))) {
       let records;
       try {
         records = JSON.parse(readFileSync(evidencePath, "utf8"));
       } catch {
-        fail(where, `lean closure needs readable ${docsPath(`evidence/${task.meta.id}.json`)} from harness-evidence`);
+        fail(where, `${closure} needs readable ${docsPath(`evidence/${task.meta.id}.json`)} from harness-evidence`);
       }
       if (records !== undefined) {
         if (!Array.isArray(records)) {
           fail(where, `${docsPath(`evidence/${task.meta.id}.json`)} must be an array`);
         } else {
           for (const phase of ["baseline", "task-specific", "final"]) {
-            const record = records.filter((item) => item?.phase === phase).at(-1);
-            if (!record || record.exitCode !== 0 || !Array.isArray(record.command) || !record.command.length) {
-              fail(where, `lean closure needs a passing recorded ${phase} command`);
+            const run = lastRun(records, phase);
+            if (!run.length || !run.every(passed)) fail(where, `${closure} needs a passing recorded ${phase} command`);
+          }
+          const fresh = (isNewClosure || unborn) && since(task.meta.harness, 15);
+          const orCommit = unborn ? ", or commit finished work first" : "";
+          // Only for a closure being made now: the declared checks may change once it is history, and
+          // a baseline legitimately predates a task that changes them.
+          if (fresh && checksDeclared) {
+            const baseline = lastRun(records, "baseline");
+            if (baseline.length && !baseline.every((item) => item.declared === true)) {
+              fail(where, "the recorded baseline was not run from `checks.baseline` in harness.json — set the task back to `doing` and run baseline, task-specific, and final in order (D-040)");
+            } else if (baseline.some((item) => item.changed)) {
+              fail(where, "the recorded baseline run changed files, so it did not check the code it left — set the task back to `doing` and run baseline, task-specific, and final in order (D-041)");
+            } else if (records.findLastIndex((item) => item?.phase === "baseline")
+                > records.findLastIndex((item) => item?.phase === "task-specific")) {
+              fail(where, "the baseline must run before the task-specific check — set the task back to `doing` and run baseline, task-specific, and final in order (D-040)");
             }
+          }
+          const ran = JSON.stringify(lastRun(records, "final").map((item) => item.command));
+          if ((fresh || isNewClosure) && checksDeclared && !checksWrong.length && cfg.checks.final.length
+              && ran !== "[]" && ran !== JSON.stringify(cfg.checks.final)) {
+            fail(where, `the recorded final run does not match \`checks.final\` in harness.json — run it again${orCommit}`);
+          }
+          if (isNewClosure && since(task.meta.harness, 15)) {
+            const [specificRun, finalRun] = ["task-specific", "final"].map((phase) => lastRun(records, phase)[0]);
+            const [specificCode, finalCode] = [specificRun?.code, finalRun?.code];
+            currentCode ??= askGit(() => fingerprint());
+            // A declared check is often this linter, which cannot pass while the closure is still wrong.
+            const again = "set the task back to `doing`, run the task-specific and final checks again, then close it (D-041)";
+            if (specificRun?.changed || finalRun?.changed) {
+              fail(where, `the recorded ${specificRun?.changed ? "task-specific" : "final"} run changed files, so it did not check the code it left — ${again}`);
+            } else if (!specificCode || !finalCode) {
+              fail(where, `the recorded evidence does not name the code it checked — ${again}`);
+            } else if (specificCode !== finalCode) {
+              fail(where, `the task-specific and final checks saw different code — ${again}`);
+            } else if (currentCode && finalCode !== currentCode) {
+              fail(where, `code changed after the recorded final check — ${again}`);
+            }
+          }
+          const elsewhere = fresh ? askGit(() => stagedElsewhere(task.name)) ?? [] : [];
+          if (elsewhere.length) {
+            const more = elsewhere.length > 3 ? `, and ${elsewhere.length - 3} more` : "";
+            fail(where, `what is staged is not the code that was checked: ${elsewhere.slice(0, 3).join(", ")}${more} — stage it as checked, or set it aside and run the checks again (D-045)`);
           }
           if (records.length && records.at(-1)?.phase !== "final") {
             fail(where, "the last recorded check must be final; rerun it after any later check");
@@ -380,7 +514,8 @@ if (sdd > budgets.sddDocsTotalLines) {
 for (const [path, render] of [["STATUS.md", renderStatus], [docsPath("decisions/README.md"), renderDecisionIndex]]) {
   const full = join(ROOT, path);
   const current = existsSync(full) ? readFileSync(full, "utf8") : null;
-  if (current !== render()) fail(path, `stale — run \`node ${scriptsPath("harness-status.mjs")}\``);
+  // A Windows checkout may hold the same file with CRLF, which is not a stale one (T-037).
+  if (current?.replace(/\r\n/g, "\n") !== render()) fail(path, `stale — run \`node ${scriptsPath("harness-status.mjs")}\``);
 }
 
 // A backlog is not a defect, so this never changes the exit code — it only makes the gap between
@@ -395,6 +530,7 @@ if (problems.length === 0) {
     const rest = unimplemented.length > 5 ? `, +${unimplemented.length - 5} more` : "";
     console.log(`harness-lint: ${unimplemented.length} spec id(s) no task implements — ${shown}${rest}`);
   }
+  for (const notice of notices) console.log(`harness-lint: ${notice}`);
   process.exit(0);
 }
 console.error(`harness-lint: ${problems.length} problem(s)\n`);
