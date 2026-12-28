@@ -18,7 +18,7 @@ copy the standard template from `TEMPLATES.md` rather than inventing a shape.
 - Acceptance criteria must be checkable by someone who did not write the task. "Works correctly" is
   not a criterion; a command, an observable result, or a file state is.
 - State scope and out-of-scope. Out-of-scope is where a task earns its size back.
-- Name the baseline and final checks from `docs/project/quality-gates.md`.
+- Name the task-specific check. Baseline and final are what `harness.json` declares under `checks`.
 - Label every assumption as an assumption and cite what it rests on.
 - 120-line budget. Exceeding it means the task is really several tasks (`PROTOCOLS.md` § Budgets).
 

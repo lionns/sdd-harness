@@ -1,0 +1,25 @@
+[
+  {
+    "at": "2026-12-28T16:33:19.127Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/evidence.test.mjs",
+      "tests/init.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": ""
+  },
+  {
+    "at": "2026-12-28T16:33:26.178Z",
+    "phase": "final",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": ""
+  }
+]

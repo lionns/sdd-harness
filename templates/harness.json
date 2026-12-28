@@ -4,6 +4,10 @@
   "workflow": "standard",
   "project": "CHANGE_ME",
   "foundation": [],
+  "checks": {
+    "baseline": [],
+    "final": []
+  },
   "budgets": {
     "taskPlanLines": 120,
     "taskRecordLines": 60,

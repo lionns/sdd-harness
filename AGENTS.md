@@ -15,9 +15,10 @@ If those three answer the question, stop reading. `docs/sdd/README.md` is the ro
 
 - `docs/project/` is the authority for scope and behavior. Do not invent requirements inside an
   implementation task.
-- No new implementation on a red baseline. Run `npm run check` first; if it fails, the task is
-  `blocked`, not started — unless the task is to repair that baseline.
-- A change is done only when `npm run check` is green. Never report `done` while a check fails.
+- No new implementation on a red baseline. Run `node scripts/harness-evidence.mjs <task> baseline`
+  first; if it fails, the task is `blocked`, not started — unless the task is to repair it.
+- A change is done only when that script's `task-specific` and `final` runs are green; it runs
+  `npm run check`, as `harness.json` declares. Never report `done` while a check fails.
 - Keep changes inside the task's scope. No opportunistic refactors.
 - Label assumptions as assumptions. Cite a file, command, or observation.
 - Record the inline `## Trace` block, append the journal line, regenerate `STATUS.md`.

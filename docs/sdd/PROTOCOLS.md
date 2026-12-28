@@ -38,11 +38,14 @@ When handing work to another agent or session: what was read, what was concluded
 uncertain, which files changed, which checks passed or failed, which source to read next. Short
 enough to fit in the task file without duplicating the underlying documents.
 
-### Lean evidence and agent selection
+### Check evidence and agent selection
 
-In `workflow: lean`, run configured baseline, task-specific, and final commands through
-`scripts/harness-evidence.mjs` using `T-### <phase> -- <command> [args...]`. The command records
-its real exit code in `docs/evidence/<task>.json`, including failures. A passing record is necessary
+In `lean`, and in any project that declares `checks`, run checks through
+`scripts/harness-evidence.mjs`. `T-### baseline` and `T-### final` run every command `harness.json`
+declares for that phase and refuse one passed by hand; `T-### task-specific -- <command> [args...]`
+runs the task's own. Run the final check while the task is still open, then close it: `harness-lint`
+is often one of those commands. Without `checks`, lean passes all three by hand.
+Each real exit code is recorded in `docs/evidence/<task>.json`, including failures. A passing record is necessary
 but does not prove the claimed behavior; give the reviewer a direct observation or reproducible
 artifact and disclose what remains unverified. Product and consequential tasks in lean 0.12 stay
 in `review` until the human accepts; older lean tasks keep their gate. Successful check output is

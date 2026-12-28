@@ -10,6 +10,14 @@
     "deploy",
     "tests"
   ],
+  "checks": {
+    "baseline": [
+      ["npm", "run", "check"]
+    ],
+    "final": [
+      ["npm", "run", "check"]
+    ]
+  },
   "budgets": {
     "taskPlanLines": 120,
     "taskRecordLines": 60,

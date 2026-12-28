@@ -32,3 +32,4 @@
 2026-09-29 | T-027 | done | passive session-to-task usage collection prioritized for the lean pilot | 26 files | tests 138/138, lint clean | D-037
 2026-09-30 | T-028 | done | adopters name docs and scripts directories; init refuses case-only collisions | 26 files | tests 144/144, case-sensitive 144/144, lint clean | D-038
 2026-12-28 | T-029 | done | closure needs a checked criterion; an id belongs to one file | 5 files | tests 150/150, lint clean | D-039
+2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044

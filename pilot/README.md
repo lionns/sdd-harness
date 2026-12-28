@@ -46,11 +46,12 @@ file check cannot stop an arbitrary command from deploying.
    `docs/tasks/T-###-slug.md`. Set `validation: routine|product|consequential` and name the
    runtime path in `Resource impact: measured ...`, or explain `none ...`. Set these before work
    starts. Use `standard` and its normal task template for the comparison. Read sources directly.
-3. Before implementing, run the configured baseline through the evidence command, for example
-   `node scripts/harness-evidence.mjs T-101 baseline -- npm test`. A failed result is recorded;
+3. Before implementing, run the baseline: `node scripts/harness-evidence.mjs T-101 baseline`. It
+   runs what `harness.json` declares under `checks`; without that declaration, append the command,
+   as in `baseline -- npm test`. A failed result is recorded;
    fix a red baseline or block the task. For a measured path, also run its resource command with
    `resource-before` now. Then implement within the task scope.
-4. Run an observable task-specific command through the same tool using `task-specific`. For a UI
+4. Run an observable command through the same tool: `T-101 task-specific -- <command>`. For a UI
    or other manual check, record a path to a screenshot, session, or reproducible observation in
    `Behavior evidence`; a manual observation does not replace the recorded command. For a measured
    path, run the *same* resource command with `resource-after`, then run `final` after integration.

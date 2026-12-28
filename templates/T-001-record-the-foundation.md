@@ -22,7 +22,8 @@ decisions: []
 - Drop any topic this project does not have. A headless service has no `interface` — delete the
   topic rather than recording it as not applicable.
 - Fill `docs/project/quality-gates.md` from the `tests` decision, so the baseline gate runs real
-  commands instead of passing on an empty set.
+  commands instead of passing on an empty set. Declare the same commands as `checks` in
+  `harness.json`, e.g. `{"baseline": [["npm", "test"]], "final": [["npm", "test"]]}`.
 - Set `foundation: [...]` in `harness.json` to the topics that ended up with a decision.
 
 ## Out of Scope
@@ -35,7 +36,7 @@ decisions: []
 ## Acceptance Criteria
 
 - [ ] Every declared topic has one accepted decision citing at least one path in this repo.
-- [ ] `docs/project/quality-gates.md` names the commands that actually run here.
+- [ ] `harness.json` declares, under `checks`, the commands that actually run here.
 - [ ] `harness.json` lists exactly the topics that have a decision.
 - [ ] The project's own check is green and `harness-lint` reports no unsettled topic.
 

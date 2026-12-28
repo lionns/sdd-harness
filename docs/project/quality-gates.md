@@ -4,6 +4,9 @@ Commands run from the repo root. No dependencies to install — Node >= 24 only.
 
 ## Baseline Checks
 
+The harness runs what `harness.json` declares under `checks`, `npm run check` for both phases, through
+`node scripts/harness-evidence.mjs <task> baseline|final`. The tables say what that covers.
+
 Run these before starting new implementation.
 
 | Check | Command or Procedure | Required | Notes |

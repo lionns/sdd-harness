@@ -1,20 +1,43 @@
 #!/usr/bin/env node
-// Runs a check and records its actual exit status for a lean task (D-034).
+/**
+ * Runs a task's checks and records their actual exit status (D-034, D-040).
+ *
+ *   node scripts/harness-evidence.mjs T-001 baseline|final            runs what harness.json declares
+ *   node scripts/harness-evidence.mjs T-001 task-specific -- <command> [args...]
+ *
+ * With `checks` declared, baseline and final refuse a command passed by hand: the commands a task is
+ * held to live in a governed file, not in the hands of whoever is trying to close it.
+ */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, config, docsPath } from "./lib/harness.mjs";
+import { ROOT, config, docsPath, checksProblems, CHECK_PHASES } from "./lib/harness.mjs";
 
-const [taskId, phase, marker, command, ...args] = process.argv.slice(2);
+const stop = (message) => {
+  console.error(message);
+  process.exit(2);
+};
+
+const [taskId, phase, marker, ...given] = process.argv.slice(2);
 const phases = ["baseline", "task-specific", "resource-before", "resource-after", "final"];
-if (!/^[A-Z]+-\d+$/.test(taskId ?? "") || !phases.includes(phase)
-    || marker !== "--" || !command) {
-  console.error(`usage: harness-evidence <T-###> <${phases.join("|")}> -- <command> [args...]`);
-  process.exit(2);
+const cfg = config();
+const declares = cfg.checks !== undefined;
+const declared = declares && CHECK_PHASES.includes(phase);
+const usage = `usage: harness-evidence <T-###> <${phases.join("|")}> -- <command> [args...]`
+  + "\n       baseline and final take no command when harness.json declares `checks`";
+if (!/^[A-Z]+-\d+$/.test(taskId ?? "") || !phases.includes(phase)) stop(usage);
+if (!declares && cfg.workflow !== "lean") {
+  stop("harness-evidence: declare `checks` in harness.json first, or enable workflow=lean");
 }
-if (config().workflow !== "lean") {
-  console.error("harness-evidence: enable workflow=lean in harness.json first");
-  process.exit(2);
+if (declares) {
+  const problems = checksProblems(cfg.checks);
+  if (problems.length) stop(problems.map((p) => `harness-evidence: harness.json ${p}`).join("\n"));
+}
+if (declared) {
+  if (marker !== undefined) stop(`harness-evidence: ${phase} runs \`checks.${phase}\` from harness.json; pass no command`);
+  if (!cfg.checks[phase].length) stop(`harness-evidence: \`checks.${phase}\` in harness.json is empty — declare this project's commands`);
+} else if (marker !== "--" || !given[0]) {
+  stop(usage);
 }
 
 const record = docsPath(`evidence/${taskId}.json`);
@@ -24,17 +47,24 @@ try {
   if (existsSync(path)) records = JSON.parse(readFileSync(path, "utf8"));
   if (!Array.isArray(records)) throw new Error("expected an array");
 } catch (error) {
-  console.error(`harness-evidence: cannot append to ${path}: ${error.message}`);
-  process.exit(2);
+  stop(`harness-evidence: cannot append to ${path}: ${error.message}`);
 }
 
-const result = spawnSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
-const exitCode = result.status ?? 1;
-const outputTail = exitCode === 0 && !phase.startsWith("resource-")
-  ? "" : `${result.stdout ?? ""}${result.stderr ?? ""}`.slice(-1000);
-records.push({ at: new Date().toISOString(), phase, command: [command, ...args], exitCode, outputTail });
+// One timestamp per invocation: entries that share it are one run, and a run passes as a whole.
+const at = new Date().toISOString();
+let failed = 0;
+for (const [command, ...args] of declared ? cfg.checks[phase] : [given]) {
+  const result = spawnSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+  const exitCode = result.status ?? 1;
+  const outputTail = exitCode === 0 && !phase.startsWith("resource-")
+    ? "" : `${result.stdout ?? ""}${result.stderr ?? ""}`.slice(-1000);
+  records.push({ at, phase, command: [command, ...args], exitCode, outputTail });
+  failed ||= exitCode;
+  console.log(`harness-evidence: ${taskId} ${phase} exited ${exitCode}: ${[command, ...args].join(" ")}`);
+  if (exitCode !== 0 && outputTail) console.error(outputTail);
+  if (result.error) console.error(`harness-evidence: ${result.error.message}`);
+}
 mkdirSync(join(ROOT, docsPath("evidence")), { recursive: true });
 writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`);
-console.log(`harness-evidence: ${taskId} ${phase} exited ${exitCode}; recorded in ${record}`);
-if (result.error) console.error(`harness-evidence: ${result.error.message}`);
-process.exit(exitCode);
+console.log(`harness-evidence: recorded in ${record}`);
+process.exit(failed);

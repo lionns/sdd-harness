@@ -218,7 +218,7 @@ test("harness-init does not copy itself into the target", () => {
   const dir = target();
   init(dir, "--project=my-app");
   assert.equal(existsSync(join(dir, "scripts/harness-init.mjs")), false);
-  for (const script of ["harness-status.mjs", "harness-lint.mjs", "lib/harness.mjs"]) {
+  for (const script of ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs", "lib/harness.mjs"]) {
     assert.ok(existsSync(join(dir, "scripts", script)), `${script} must be installed`);
   }
 });
@@ -416,4 +416,64 @@ test("WHEN the records are invalid THE SYSTEM SHALL make the git hook exit non-z
   const blocked = fire();
   assert.equal(blocked.code, 1);
   assert.match(blocked.out, /expected 7 pipe-separated fields/);
+});
+
+test("a new install declares empty checks, and an adopted one declares none", () => {
+  const fresh = target();
+  init(fresh, "--project=my-app");
+  assert.deepEqual(JSON.parse(readFileSync(join(fresh, "harness.json"), "utf8")).checks, { baseline: [], final: [] });
+  const adopted = target();
+  init(adopted, "--project=my-app", "--adopt");
+  assert.equal("checks" in JSON.parse(readFileSync(join(adopted, "harness.json"), "utf8")), false);
+});
+
+test("a fresh install closes one task in each workflow and pushes, through the gates an adopter runs", () => {
+  const dir = target();
+  const remote = target();
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+    "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["init", "-q", "--bare", remote]);
+  assert.equal(init(dir, "--project=my-app", "--workflow=lean", "--hooks").code, 0);
+
+  const cfg = JSON.parse(readFileSync(join(dir, "harness.json"), "utf8"));
+  const current = cfg.harness < "0.15.0" ? "0.15.0" : cfg.harness;
+  const pass = [process.execPath, "-e", "process.exit(0)"];
+  Object.assign(cfg, { harness: current, foundation: [], checks: { baseline: [pass], final: [pass, [process.execPath, "scripts/harness-lint.mjs"]] } });
+  writeFileSync(join(dir, "harness.json"), JSON.stringify(cfg, null, 2));
+  writeFileSync(join(dir, "CHANGELOG.md"), `# Changelog\n\n### ${current} — test\n`);
+  const lean = (state) => readFileSync(join(dir, "pilot/contract.md"), "utf8")
+    .replace("T-###", "T-001").replace("status: ready", `status: ${state}`).replace(/^harness: .*$/m, `harness: ${current}`)
+    .replace("validation: pending", "validation: routine").replaceAll("- [ ]", "- [x]")
+    .replace("Resource impact: pending", "Resource impact: none — no runtime path")
+    .replace(/^(- Behavior evidence:) .*$/m, "$1 observed").replace(/^(- Residual risk:) .*$/m, "$1 none");
+  const standard = (state) => `---\nid: T-002\ntitle: Standard\nstatus: ${state}\nprofile: solo\nharness: ${current}\nworkflow: standard\ngoal: Close.\n---\n\n## Sources\n\n- x\n\n## Acceptance Criteria\n\n- [x] Done.\n\n## Verification\n\n- Task-specific: x\n\n## Trace\n\n- x\n`;
+  const write = (state) => {
+    writeFileSync(join(dir, "docs/tasks/T-001-a.md"), lean(state));
+    writeFileSync(join(dir, "docs/tasks/T-002-b.md"), standard(state));
+    assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  };
+  write("doing");
+  git("add", "-A");
+  git("commit", "-qm", "start");
+  git("remote", "add", "origin", remote);
+
+  write("done");
+  writeFileSync(join(dir, "JOURNAL.md"), "2026-12-28 | T-002 | done | x | 1 file | ok | -\n");
+  assert.equal(inside(dir, "harness-lint.mjs").code, 1, "neither may close before its checks ran");
+  assert.throws(() => git("push", "-q", "origin", "HEAD:refs/heads/main"), /records are not valid/);
+
+  write("doing");
+  for (const id of ["T-001", "T-002"]) {
+    for (const args of [["baseline"], ["task-specific", "--", ...pass], ["final"]]) {
+      const check = run(join(dir, "scripts/harness-evidence.mjs"), [id, ...args], dir);
+      assert.equal(check.code, 0, check.stderr);
+    }
+  }
+  write("done");
+  const lint = inside(dir, "harness-lint.mjs");
+  assert.equal(lint.code, 0, lint.stderr);
+  git("add", "-A");
+  git("commit", "-qm", "close");
+  git("push", "-q", "origin", "HEAD:refs/heads/main");
 });

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -113,6 +114,70 @@ export function fileHash(path) {
 
 export function config(root = ROOT) {
   return JSON.parse(readFileSync(join(root, "harness.json"), "utf8"));
+}
+
+/** The phases whose commands a project declares rather than the agent choosing them (D-040). */
+export const CHECK_PHASES = ["baseline", "final"];
+
+/** What is wrong with a `checks` declaration, in sentences. An empty list is valid shape: unfilled. */
+export function checksProblems(checks) {
+  if (!checks || typeof checks !== "object" || Array.isArray(checks)) {
+    return ["checks must be an object like {\"baseline\": [[\"npm\", \"test\"]], \"final\": [[\"npm\", \"test\"]]}"];
+  }
+  const problems = Object.keys(checks).filter((key) => !CHECK_PHASES.includes(key))
+    .map((key) => `checks.${key} is not a declared phase; use ${CHECK_PHASES.join(" or ")}`);
+  for (const phase of CHECK_PHASES) {
+    if (!Array.isArray(checks[phase])) {
+      problems.push(`checks.${phase} must be a list of commands`);
+      continue;
+    }
+    checks[phase].forEach((command, i) => {
+      if (!Array.isArray(command) || !command.length || command.some((part) => typeof part !== "string") || !command[0]) {
+        problems.push(`checks.${phase}[${i}] must be a command as a list of strings, like ["npm", "test"]`);
+      }
+    });
+  }
+  return problems;
+}
+
+/**
+ * Runs git in `root`, or returns null when git or the repository cannot answer.
+ *
+ * The variables a hook inherits are dropped: they name the repository the hook fired in, and with
+ * them set git would stop finding the one `root` belongs to.
+ */
+export function git(root, args, input) {
+  const env = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"]) delete env[name];
+  const result = spawnSync("git", args, { cwd: root, env, input, maxBuffer: 1024 ** 3 });
+  return result.status === 0 ? result.stdout : null;
+}
+
+/**
+ * The ids of tasks `HEAD` already holds as done, or null when there is no commit to read.
+ *
+ * Git decides what is finished work, not the task's own claim: rules that bind new closures are
+ * skipped for these (D-044). Keyed by id, so renaming a closed task does not reopen it.
+ */
+export function closedAtHead(root = ROOT) {
+  if (git(root, ["rev-parse", "--verify", "-q", "HEAD"]) === null) return null;
+  const listing = git(root, ["ls-tree", "-z", "HEAD", "--", `${docsPath("tasks", root)}/`]);
+  if (listing === null) return null;
+  const blobs = listing.toString("utf8").split("\0").filter((entry) => entry.endsWith(".md"))
+    .map((entry) => entry.split("\t")[0].split(" ")[2]);
+  const closed = new Set();
+  if (!blobs.length) return closed;
+  const output = git(root, ["cat-file", "--batch"], `${blobs.join("\n")}\n`);
+  if (output === null) return null;
+  // Each object is `<sha> <type> <size>\n<contents>\n`; the size counts bytes, so slice the buffer.
+  for (let at = 0; at < output.length;) {
+    const end = output.indexOf(10, at);
+    const size = Number(output.toString("utf8", at, end).split(" ")[2]);
+    const meta = frontMatter(output.toString("utf8", end + 1, end + 1 + size));
+    if (meta?.status === "done" && meta.id) closed.add(meta.id);
+    at = end + size + 2;
+  }
+  return closed;
 }
 
 /** Where a project keeps its records and scripts when `harness.json` does not say (D-038). */

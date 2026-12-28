@@ -9,7 +9,6 @@ Harness `0.14.0` · profile `solo`
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
-| [T-030](docs/tasks/T-030-run-declared-checks.md) | `ready` | Make closing a task depend on the recorded result of commands declared in harness.json, in both workflows. |
 | [T-031](docs/tasks/T-031-bind-evidence-to-code.md) | `ready` | Make evidence stop counting once the code it checked has changed, then release T-029 to T-031 as 0.15.0. |
 | [T-032](docs/tasks/T-032-gate-adapters.md) | `ready` | Make one gate check harness records at the end of a turn in Claude Code, Codex, and Antigravity, from any directory of the project. |
 | [T-033](docs/tasks/T-033-one-source-for-skills.md) | `ready` | Make CLAUDE.md import AGENTS.md, and install the same three skills where each supported agent looks for them. |
@@ -42,6 +41,7 @@ Harness `0.14.0` · profile `solo`
 | [T-027](docs/tasks/T-027-passive-task-usage.md) | `done` | Make task token measurement reproducible from existing logs without asking an agent to estimate usage. |
 | [T-028](docs/tasks/T-028-configurable-harness-paths.md) | `done` | A project whose documentation and scripts live in differently named directories, such as Docs/ and Scripts/, runs every harness script, hook and lock check on a case-sensitive filesystem. |
 | [T-029](docs/tasks/T-029-criteria-and-unique-ids.md) | `done` | Make harness-lint reject a closed task that states no acceptance criterion, and any id claimed by two files. |
+| [T-030](docs/tasks/T-030-run-declared-checks.md) | `done` | Make closing a task depend on the recorded result of commands declared in harness.json, in both workflows. |
 
 ## Next
 
@@ -53,10 +53,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
+- 2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
 - 2026-12-28 | T-029 | done | closure needs a checked criterion; an id belongs to one file | 5 files | tests 150/150, lint clean | D-039
 - 2026-09-30 | T-028 | done | adopters name docs and scripts directories; init refuses case-only collisions | 26 files | tests 144/144, case-sensitive 144/144, lint clean | D-038
 - 2026-09-29 | T-027 | done | passive session-to-task usage collection prioritized for the lean pilot | 26 files | tests 138/138, lint clean | D-037
 - 2026-09-26 | T-026 | done | lean validation follows product impact, consequential choices, and measured resource paths | 37 files | tests 127/127, lint clean | D-036
-- 2026-09-26 | T-025 | done | lean installs omit redundant records and shorten startup context | 38 files | tests 121/121, lint clean | D-035
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

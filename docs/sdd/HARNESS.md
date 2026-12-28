@@ -77,7 +77,8 @@ The record cannot authenticate a reply; ask the human before marking a consequen
    the work depends on.
 2. Create a task file from `TEMPLATES.md` in `standard`, or `pilot/contract*.md` in `lean`.
 3. Confirm Definition of Ready.
-4. Run the baseline checks from `docs/project/quality-gates.md`. Proceed only if green.
+4. Run the baseline: `harness-evidence <task> baseline` runs what `harness.json` declares under
+   `checks` (D-040). Proceed only if green.
 5. Implement only the approved scope.
 6. Run the final checks. Verify against the task acceptance criteria.
 7. Review using `PROTOCOLS.md` § Review.
@@ -131,6 +132,11 @@ unchecked criterion, at least one checked since 0.15 (D-039), and a declared `ha
 id belongs to one file. In `standard`, it also needs a journal line, and under `team`, a trace file
 and named validator (D-013). In `lean`, it needs passing recorded commands, behavior evidence,
 residual risk, and the acceptance its task version requires.
+
+Since 0.15, a project that declares `checks` closes tasks in either workflow only on recorded passing
+baseline, task-specific, and final runs, and a new closure declares the project's current version
+(D-044). The project declares the baseline and final commands; changing them is a governance change.
+A task that repairs a red baseline records it again once green.
 
 Two kinds of check must both be green: the ones an agent iterates against, and at least one that
 exercises the change together with what already exists. The first kind can be made to pass by

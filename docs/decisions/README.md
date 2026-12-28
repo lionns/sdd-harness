@@ -50,3 +50,4 @@ rather than editing. Template in `../sdd/TEMPLATES.md`.
 | [D-041](D-041-evidence-names-the-code-it-checked.md) | 2026-12-28 | Evidence names the code it checked | `accepted` | none |
 | [D-042](D-042-one-gate-many-agents.md) | 2026-12-28 | One turn-end gate, one thin adapter per agent | `accepted` | partially D-017 |
 | [D-043](D-043-shared-instructions-one-source.md) | 2026-12-28 | Instructions and skills have one source for every agent | `accepted` | partially D-016 |
+| [D-044](D-044-close-under-the-current-version.md) | 2026-12-28 | A task closes under the project's current version | `accepted` | none |
