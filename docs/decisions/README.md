@@ -53,3 +53,4 @@ rather than editing. Template in `../sdd/TEMPLATES.md`.
 | [D-044](D-044-close-under-the-current-version.md) | 2026-12-28 | A task closes under the project's current version | `accepted` | none |
 | [D-045](D-045-staged-code-is-the-checked-code.md) | 2026-12-28 | The code staged with a closure is the code that was checked | `accepted` | none |
 | [D-046](D-046-claude-reads-agents-md-directly.md) | 2026-12-28 | Claude Code reads AGENTS.md directly; installs ship no CLAUDE.md | `accepted` | partially D-043 |
+| [D-047](D-047-another-model-reviews-consequential-work.md) | 2026-12-28 | Another model reviews consequential work, and closure depends on answering it | `proposed` | none |

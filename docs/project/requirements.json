@@ -135,6 +135,11 @@
       "id": "FR-24",
       "statement": "Every supported agent loads the same rules and the same skills, each maintained in one source.",
       "sources": ["D-043"]
+    },
+    {
+      "id": "FR-25",
+      "statement": "A task may require an independent review by another model vendor, run read-only by the harness; it closes only when every finding is answered, and nothing is sent to a vendor the project has not declared.",
+      "sources": ["D-047"]
     }
   ],
   "nonFunctional": [

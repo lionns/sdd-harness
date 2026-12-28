@@ -9,6 +9,8 @@ Harness `0.16.0` · profile `solo`
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
+| [T-040](docs/tasks/T-040-harness-review.md) | `ready` | Give a task one command that has another vendor's model review it read-only, and keep the task open until every finding is answered. |
+| [T-041](docs/tasks/T-041-prove-reviews-live.md) | `ready` | See Claude Code, Codex, and Antigravity each find a planted defect through harness-review without touching the tree, before README lists its command. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -54,7 +56,7 @@ Harness `0.16.0` · profile `solo`
 
 ## Open decisions
 
-None. All decisions are accepted or superseded.
+- D-047 — Another model reviews consequential work, and closure depends on answering it — `proposed`, needs human approval
 
 ## Journal — last 5
 
