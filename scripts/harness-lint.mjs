@@ -6,8 +6,9 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
-  ROOT, config, tasks, decisions, journal, traces, knownVersions, specIds, section, sddDocLines, lineCount,
-  TASK_STATES, DECISION_STATES,
+  ROOT, config, tasks, decisions, journal, traces, knownVersions, changelogName, specIds, section, sddDocLines, lineCount, fileHash,
+  budgetContractProblems, taskBudgetSections, docsPath, scriptsPath,
+  TASK_STATES, DECISION_STATES, PATH_NAME,
 } from "./lib/harness.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
 
@@ -19,19 +20,87 @@ const budgets = cfg.budgets ?? {};
 const PROFILES = ["solo", "team"];
 const REQUIRED_META = ["id", "title", "status", "profile", "harness", "goal"];
 
+for (const message of budgetContractProblems(budgets)) {
+  fail("harness.json", `budget contract ${message}`);
+}
+
+// An installed harness is a copy, not a fork (D-033). The lock is verified wherever it is found:
+// in the repository that owns the harness it pins the release, and in one that installed it, the
+// copy. No lock means no check, so a repository from before 0.9.0 upgrades unchanged.
+const lockPath = join(ROOT, "harness.lock");
+if (existsSync(lockPath)) {
+  let lock = null;
+  try {
+    lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  } catch (error) {
+    // The gate must fail in sentences. A corrupt lock is a problem to report, not a stack trace.
+    fail("harness.lock", `is not readable JSON — ${error.message}`);
+  }
+  const mine = lock?.source === cfg.project;
+  const change = mine
+    ? `run \`node ${scriptsPath("harness-manifest.mjs")}\` to record the change`
+    : `propose the change in ${lock?.source}, then reinstall`;
+  if (lock && lock.algorithm !== "sha256") {
+    fail("harness.lock", `declares algorithm "${lock.algorithm}", which this harness cannot verify — upgrade it`);
+  } else if (lock) {
+    for (const [path, hash] of Object.entries(lock.files ?? {})) {
+      const full = join(ROOT, path);
+      if (!existsSync(full)) {
+        fail(path, mine
+          ? "is listed in harness.lock but missing — restore it, or regenerate the lock if the removal was deliberate"
+          : `is listed in harness.lock but missing — reinstall the harness from ${lock.source}`);
+        continue;
+      }
+      let actual = null;
+      try {
+        actual = fileHash(full);
+      } catch (error) {
+        fail(path, `is listed in harness.lock but cannot be read — ${error.code ?? error.message}`);
+        continue;
+      }
+      if (actual !== hash) {
+        fail(path, `does not match ${mine ? "harness.lock" : `the ${lock.harness} harness`} — ${change}`);
+      }
+    }
+  }
+}
+
 if (!PROFILES.includes(cfg.profile)) {
   fail("harness.json", `profile must be one of ${PROFILES.join(" | ")}, got "${cfg.profile}"`);
+}
+if (cfg.workflow && !["standard", "lean"].includes(cfg.workflow)) {
+  fail("harness.json", `workflow must be standard or lean, got "${cfg.workflow}"`);
+}
+// A bad name falls back to the default when read, so the records stay findable; the mistake is
+// still a problem, reported here once instead of as every record appearing to be missing (D-038).
+if (cfg.paths !== undefined) {
+  if (!cfg.paths || typeof cfg.paths !== "object" || Array.isArray(cfg.paths)) {
+    fail("harness.json", "paths must be an object like {\"docs\": \"Docs\", \"scripts\": \"Scripts\"}");
+  } else {
+    for (const [key, value] of Object.entries(cfg.paths)) {
+      if (!["docs", "scripts"].includes(key)) fail("harness.json", `paths.${key} is not a harness directory; use docs or scripts`);
+      else if (typeof value !== "string" || !PATH_NAME.test(value)) fail("harness.json", `paths.${key} must be a single directory name, got ${JSON.stringify(value)}`);
+    }
+  }
 }
 
 const decisionIds = new Set(decisions().map((d) => d.id));
 const journalIds = new Set(journal().map((e) => e.line.split("|")[1]?.trim()));
 const versions = knownVersions();
+const changelog = changelogName();
 const traceFiles = traces();
 const TRACE_NAME = /^\d{4}-\d{2}-\d{2}_([A-Z]+-\d+)_[a-z-]+\.md$/;
 const declaredIds = specIds();
+const currentLeanRules = (version) => {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
+  return match && (Number(match[1]) > 0 || Number(match[2]) >= 12);
+};
+const fieldValue = (body, field) => body.match(new RegExp(`^-\\s*${field}:\\s*(.*)$`, "im"))?.[1]?.trim();
+const filled = (value) => Boolean(value && !/^(pending|\.\.\.|path\b)/i.test(value));
+const specific = (value) => filled(value) && !/^not needed\b/i.test(value);
 
 for (const task of tasks()) {
-  const where = `docs/tasks/${task.name}`;
+  const where = docsPath(`tasks/${task.name}`);
   if (!task.meta) {
     fail(where, "missing YAML front-matter");
     continue;
@@ -45,6 +114,12 @@ for (const task of tasks()) {
   if (task.meta.profile && !PROFILES.includes(task.meta.profile)) {
     fail(where, `profile "${task.meta.profile}" is not one of ${PROFILES.join(" | ")}`);
   }
+  if (task.meta.workflow && !["standard", "lean"].includes(task.meta.workflow)) {
+    fail(where, `workflow "${task.meta.workflow}" is not standard or lean`);
+  }
+  if (cfg.workflow === "lean" && task.meta.harness === cfg.harness && !task.meta.workflow) {
+    fail(where, "current-version task in a lean project needs `workflow: lean` (or explicit `standard` for a bootstrap task)");
+  }
   if (task.meta.id && !task.name.startsWith(`${task.meta.id}-`)) {
     fail(where, `filename must start with the task id "${task.meta.id}-"`);
   }
@@ -54,16 +129,21 @@ for (const task of tasks()) {
   // Forward traceability (D-019): a link to a requirement that does not exist is worse than none.
   for (const id of task.meta.implements ?? []) {
     if (declaredIds.size && !declaredIds.has(id)) {
-      fail(where, `implements ${id}, which no file in docs/project/ declares`);
+      fail(where, `implements ${id}, which no file in ${docsPath("project")}/ declares`);
     }
   }
 
-  const lines = lineCount(task.text);
-  if (lines > budgets.taskFileLines) {
-    fail(where, `${lines} lines exceeds the ${budgets.taskFileLines}-line budget — split the task`);
+  const taskSections = taskBudgetSections(task.text);
+  const planLines = lineCount(taskSections.plan);
+  if (planLines > budgets.taskPlanLines) {
+    fail(where, `plan is ${planLines} lines, plan budget is ${budgets.taskPlanLines} — split the task`);
+  }
+  const recordLines = lineCount(taskSections.record);
+  if (recordLines > budgets.taskRecordLines) {
+    fail(where, `record is ${recordLines} lines, record budget is ${budgets.taskRecordLines} — compress the record`);
   }
   const trace = section(task.text, "Trace");
-  if (cfg.profile === "solo" && trace === null && task.meta.status !== "ready") {
+  if (cfg.profile === "solo" && task.meta.workflow !== "lean" && trace === null && task.meta.status !== "ready") {
     fail(where, "solo profile requires an inline `## Trace` block once work has started");
   }
   if (trace && trace.length > budgets.traceBlockLines) {
@@ -73,12 +153,24 @@ for (const task of tasks()) {
   // A version the changelog never declared makes the front-matter unverifiable, so tasks could claim
   // rules that never existed. Skipped entirely when VERSION.md declares nothing (D-013).
   if (task.meta.harness && versions.length && !versions.includes(task.meta.harness)) {
-    fail(where, `harness "${task.meta.harness}" is not a version in docs/sdd/VERSION.md (${versions.join(", ")})`);
+    fail(where, `harness "${task.meta.harness}" is not a version in ${changelog} (${versions.join(", ")})`);
+  }
+
+  const newLean = task.meta.workflow === "lean" && currentLeanRules(task.meta.harness);
+  const scope = (section(task.text, "Scope") ?? []).join("\n");
+  const resourceImpact = fieldValue(scope, "Resource impact");
+  if (newLean && ["doing", "review", "done"].includes(task.meta.status)) {
+    if (!["routine", "product", "consequential"].includes(task.meta.validation)) {
+      fail(where, "current lean task needs validation: routine|product|consequential before work starts");
+    }
+    if (!/^(none|measured)\s+\S/i.test(resourceImpact ?? "")) {
+      fail(where, "current lean task needs - Resource impact: none|measured with a reason or affected path");
+    }
   }
 
   // Closure integrity: `done` is a claim the Definition of Done makes checkable (D-013).
   if (task.meta.status === "done") {
-    if (task.meta.id && !journalIds.has(task.meta.id)) {
+    if (task.meta.workflow !== "lean" && task.meta.id && !journalIds.has(task.meta.id)) {
       fail(where, `status is done but JOURNAL.md has no line for ${task.meta.id}`);
     }
     const unchecked = (section(task.text, "Acceptance Criteria") ?? []).filter((l) => /^\s*-\s*\[ \]/.test(l));
@@ -94,22 +186,112 @@ for (const task of tasks()) {
     if (!/^-\s*Task-specific:\s*\S/im.test(verification)) {
       fail(where, "status is done but `## Verification` names no task-specific check");
     }
+    if (task.meta.workflow === "lean") {
+      const agents = (section(task.text, "Agents") ?? []).join("\n");
+      const mode = agents.match(/^-\s*Mode:\s*(single|parallel)\s*$/im)?.[1];
+      if (!mode) fail(where, "lean closure needs `## Agents` with `- Mode: single|parallel`");
+      if (mode === "parallel") {
+        for (const field of ["Ownership", "Integration", "Verifier"]) {
+          if (!filled(fieldValue(agents, field))) {
+            fail(where, `parallel lean task needs - ${field}: in ## Agents`);
+          }
+        }
+        if (/^self\b/i.test(fieldValue(agents, "Verifier") ?? "")) {
+          fail(where, "parallel lean task needs a verifier distinct from the implementers");
+        }
+      }
+      const outcome = (section(task.text, "Outcome") ?? []).join("\n");
+      for (const field of ["Behavior evidence", "Residual risk"]) {
+        if (!filled(fieldValue(outcome, field))) {
+          fail(where, `lean closure needs - ${field}: in ## Outcome`);
+        }
+      }
+      if (newLean) {
+        const human = fieldValue(outcome, "Human decision");
+        if (["product", "consequential"].includes(task.meta.validation)
+            && !/^accepted by\s+\S/i.test(human ?? "")) {
+          fail(where, "product or consequential lean closure needs - Human decision: accepted by <person>");
+        }
+        if (task.meta.validation === "product" && !specific(fieldValue(outcome, "Preview"))) {
+          fail(where, "product lean closure needs a usable - Preview: in ## Outcome");
+        }
+        if (task.meta.validation === "consequential") {
+          if (!filled(fieldValue(agents, "Verifier")) || /^self\b/i.test(fieldValue(agents, "Verifier") ?? "")) {
+            fail(where, "consequential lean closure needs an independent - Verifier: in ## Agents");
+          }
+          if (!specific(fieldValue(outcome, "Review evidence"))) {
+            fail(where, "consequential lean closure needs - Review evidence: in ## Outcome");
+          }
+        }
+        if (/^measured\b/i.test(resourceImpact ?? "") && !specific(fieldValue(outcome, "Resource evidence"))) {
+          fail(where, "measured lean closure needs - Resource evidence: in ## Outcome");
+        }
+      } else if (!/^-\s*Human decision:\s*accepted by\s+\S/im.test(outcome)) {
+        fail(where, "lean closure needs - Human decision: accepted by <person> in ## Outcome");
+      }
+      const evidencePath = join(ROOT, docsPath(`evidence/${task.meta.id}.json`));
+      let records;
+      try {
+        records = JSON.parse(readFileSync(evidencePath, "utf8"));
+      } catch {
+        fail(where, `lean closure needs readable ${docsPath(`evidence/${task.meta.id}.json`)} from harness-evidence`);
+      }
+      if (records !== undefined) {
+        if (!Array.isArray(records)) {
+          fail(where, `${docsPath(`evidence/${task.meta.id}.json`)} must be an array`);
+        } else {
+          for (const phase of ["baseline", "task-specific", "final"]) {
+            const record = records.filter((item) => item?.phase === phase).at(-1);
+            if (!record || record.exitCode !== 0 || !Array.isArray(record.command) || !record.command.length) {
+              fail(where, `lean closure needs a passing recorded ${phase} command`);
+            }
+          }
+          if (records.length && records.at(-1)?.phase !== "final") {
+            fail(where, "the last recorded check must be final; rerun it after any later check");
+          }
+          if (newLean && /^measured\b/i.test(resourceImpact ?? "")) {
+            const baseline = records.findLastIndex((item) => item?.phase === "baseline");
+            const before = records.findLastIndex((item) => item?.phase === "resource-before");
+            const taskCheck = records.findLastIndex((item) => item?.phase === "task-specific");
+            const after = records.findLastIndex((item) => item?.phase === "resource-after");
+            const final = records.findLastIndex((item) => item?.phase === "final");
+            for (const [phase, index] of [["resource-before", before], ["resource-after", after]]) {
+              const record = records[index];
+              if (!record || record.exitCode !== 0 || !Array.isArray(record.command)
+                  || !record.command.length || typeof record.outputTail !== "string"
+                  || !record.outputTail.trim()) {
+                fail(where, `measured lean closure needs a passing recorded ${phase} command with output`);
+              }
+            }
+            if ([baseline, before, taskCheck, after, final].every((index) => index >= 0)
+                && !(baseline < before && before < taskCheck && taskCheck < after && after < final)) {
+              fail(where, "measured checks must run baseline, resource-before, task-specific, resource-after, final in order");
+            }
+            if (before >= 0 && after >= 0
+                && JSON.stringify(records[before]?.command) !== JSON.stringify(records[after]?.command)) {
+              fail(where, "resource-before and resource-after must use the same command");
+            }
+          }
+        }
+      }
+    }
   }
 
   if (cfg.profile === "team") {
     const own = traceFiles.filter((t) => TRACE_NAME.exec(t.name)?.[1] === task.meta.id);
-    if (task.meta.status !== "ready" && own.length === 0) {
-      fail(where, `team profile requires a trace file at docs/traces/<YYYY-MM-DD>_${task.meta.id}_<role>.md`);
+    if (task.meta.workflow !== "lean" && task.meta.status !== "ready" && own.length === 0) {
+      fail(where, `team profile requires a trace file at ${docsPath("traces")}/<YYYY-MM-DD>_${task.meta.id}_<role>.md`);
     }
     const validation = section(task.text, "Validation") ?? [];
-    if (task.meta.status === "done" && !/^-\s*Validated by:\s*\S/m.test(validation.join("\n"))) {
+    if (task.meta.workflow !== "lean" && task.meta.status === "done"
+        && !/^-\s*Validated by:\s*\S/m.test(validation.join("\n"))) {
       fail(where, "team profile requires a `## Validation` section with a `- Validated by:` line");
     }
   }
 }
 
 for (const t of traceFiles) {
-  const where = `docs/traces/${t.name}`;
+  const where = docsPath(`traces/${t.name}`);
   if (!TRACE_NAME.test(t.name)) {
     fail(where, "filename must match <YYYY-MM-DD>_<T-###>_<role>.md");
   }
@@ -120,7 +302,7 @@ for (const t of traceFiles) {
 }
 
 for (const decision of decisions()) {
-  const where = `docs/decisions/${decision.name}`;
+  const where = docsPath(`decisions/${decision.name}`);
   if (!/^D-\d{3}-[a-z0-9-]+\.md$/.test(decision.name)) {
     fail(where, "filename must match D-###-kebab-slug.md");
   }
@@ -134,6 +316,21 @@ for (const decision of decisions()) {
   if (lines > budgets.decisionFileLines) {
     fail(where, `${lines} lines exceeds the ${budgets.decisionFileLines}-line budget`);
   }
+  if (cfg.workflow === "lean" && currentLeanRules(cfg.harness)
+      && decision.foundation && decision.status === "accepted") {
+    if (!/^-\s*Human choice:\s*accepted by\s+[^;]+;\s*evidence:\s*\S/im.test(decision.text)) {
+      fail(where, "new lean foundation decision needs - Human choice: accepted by <person>; evidence: <reference>");
+    }
+    if (decision.foundation === "deploy") {
+      const policy = fieldValue(decision.text, "Release policy");
+      if (!/^(manual|guarded-auto)\b/i.test(policy ?? "")) {
+        fail(where, "lean deploy foundation needs - Release policy: manual|guarded-auto");
+      }
+      if (/^guarded-auto\b/i.test(policy ?? "") && !specific(fieldValue(decision.text, "Release controls"))) {
+        fail(where, "guarded-auto deploy foundation needs - Release controls: with monitoring and rollback");
+      }
+    }
+  }
 }
 
 // Inception gate (D-020). The foundation topics a project declares must each be settled by one
@@ -143,7 +340,7 @@ const foundation = Array.isArray(cfg.foundation) ? cfg.foundation : [];
 const settled = new Map();
 for (const decision of decisions()) {
   if (!decision.foundation) continue;
-  const where = `docs/decisions/${decision.name}`;
+  const where = docsPath(`decisions/${decision.name}`);
   if (foundation.length && !foundation.includes(decision.foundation)) {
     fail(where, `foundation topic "${decision.foundation}" is not one of ${foundation.join(" | ")} in harness.json`);
     continue;
@@ -153,7 +350,7 @@ for (const decision of decisions()) {
 }
 for (const [topic, files] of settled) {
   if (files.length > 1) {
-    fail("docs/decisions/", `foundation topic "${topic}" is settled by ${files.length} accepted decisions (${files.join(", ")}) — supersede one`);
+    fail(`${docsPath("decisions")}/`, `foundation topic "${topic}" is settled by ${files.length} accepted decisions (${files.join(", ")}) — supersede one`);
   }
 }
 const started = tasks().filter((t) => t.meta?.status && t.meta.status !== "ready");
@@ -177,13 +374,13 @@ for (const entry of journal()) {
 
 const sdd = sddDocLines();
 if (sdd > budgets.sddDocsTotalLines) {
-  fail("docs/sdd/", `${sdd} lines exceeds the ${budgets.sddDocsTotalLines}-line budget for harness docs`);
+  fail(`${docsPath("sdd")}/`, `${sdd} lines exceeds the ${budgets.sddDocsTotalLines}-line budget for harness docs`);
 }
 
-for (const [path, render] of [["STATUS.md", renderStatus], ["docs/decisions/README.md", renderDecisionIndex]]) {
+for (const [path, render] of [["STATUS.md", renderStatus], [docsPath("decisions/README.md"), renderDecisionIndex]]) {
   const full = join(ROOT, path);
   const current = existsSync(full) ? readFileSync(full, "utf8") : null;
-  if (current !== render()) fail(path, "stale — run `node scripts/harness-status.mjs`");
+  if (current !== render()) fail(path, `stale — run \`node ${scriptsPath("harness-status.mjs")}\``);
 }
 
 // A backlog is not a defect, so this never changes the exit code — it only makes the gap between
@@ -192,7 +389,7 @@ const implemented = new Set(tasks().flatMap((t) => t.meta?.implements ?? []));
 const unimplemented = [...declaredIds].filter((id) => !implemented.has(id));
 
 if (problems.length === 0) {
-  console.log(`harness-lint: clean (${tasks().length} tasks, ${decisionIds.size} decisions, docs/sdd ${sdd}/${budgets.sddDocsTotalLines} lines)`);
+  console.log(`harness-lint: clean (${tasks().length} tasks, ${decisionIds.size} decisions, ${docsPath("sdd")} ${sdd}/${budgets.sddDocsTotalLines} lines)`);
   if (unimplemented.length) {
     const shown = unimplemented.slice(0, 5).join(", ");
     const rest = unimplemented.length > 5 ? `, +${unimplemented.length - 5} more` : "";

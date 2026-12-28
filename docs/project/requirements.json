@@ -45,6 +45,71 @@
         "templates/",
         "D-012"
       ]
+    },
+    {
+      "id": "FR-7",
+      "statement": "An opt-in lean task uses a compact contract and closes with executed check records, observable behavior evidence, residual risk, and the acceptance its task version requires.",
+      "sources": ["D-034", "pilot/contract.md"]
+    },
+    {
+      "id": "FR-8",
+      "statement": "Parallel lean work declares separate ownership, integration, and an independent verifier before closure.",
+      "sources": ["D-034", "pilot/README.md"]
+    },
+    {
+      "id": "FR-9",
+      "statement": "The pilot compares paired standard and lean runs across elapsed time, tokens, cost, human review, acceptance, rework, escaped defects, and resource regressions without inventing missing telemetry.",
+      "sources": ["D-034", "pilot/summarize.mjs"]
+    },
+    {
+      "id": "FR-10",
+      "statement": "Installing lean is one command and does not change the default standard workflow.",
+      "sources": ["D-034", "scripts/harness-init.mjs"]
+    },
+    {
+      "id": "FR-11",
+      "statement": "Lean startup context lists active work and pending decisions without completed-task or journal history.",
+      "sources": ["D-035", "scripts/harness-status.mjs"]
+    },
+    {
+      "id": "FR-12",
+      "statement": "Lean tasks close from the task outcome and executed-check evidence without a journal or trace; standard tasks keep those existing records.",
+      "sources": ["D-035", "scripts/harness-lint.mjs"]
+    },
+    {
+      "id": "FR-13",
+      "statement": "The pilot measures documentation time and provider-reported tokens alongside quality and human review.",
+      "sources": ["D-035", "pilot/summarize.mjs"]
+    },
+    {
+      "id": "FR-14",
+      "statement": "Current lean tasks distinguish routine technical closure from product and consequential human acceptance; consequential closure includes independent technical verification.",
+      "sources": ["D-036", "pilot/contract.md"]
+    },
+    {
+      "id": "FR-15",
+      "statement": "A lean task assesses resource impact before work and records measured before/after checks for cost-bearing paths.",
+      "sources": ["D-036", "scripts/harness-evidence.mjs"]
+    },
+    {
+      "id": "FR-16",
+      "statement": "New lean foundation choices record human acceptance, and deployment choices include a production release policy.",
+      "sources": ["D-036", "scripts/harness-lint.mjs"]
+    },
+    {
+      "id": "FR-17",
+      "statement": "Agents present usable product previews and concise choice summaries while routine implementation records remain agent-owned.",
+      "sources": ["D-036", "pilot/README.md"]
+    },
+    {
+      "id": "FR-18",
+      "statement": "The pilot collects recorded usage from explicitly selected local agent sessions without model calls, associates it with a task, deduplicates responses, and excludes incomplete coverage from task token comparisons.",
+      "sources": ["D-037", "pilot/usage.mjs", "pilot/usage.md"]
+    },
+    {
+      "id": "FR-19",
+      "statement": "An adopting project may name its documentation and scripts directories in harness.json; every script, hook, and lock resolves them there, and installation refuses a directory that differs only in letter case.",
+      "sources": ["D-038"]
     }
   ],
   "nonFunctional": [

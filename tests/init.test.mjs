@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, writeFileSync, rmSync, realpathSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, writeFileSync, appendFileSync, rmSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,6 +44,113 @@ test("an installed harness passes its own status and lint gates", () => {
   assert.match(lint.stdout, /harness-lint: clean \(0 tasks, 0 decisions/);
 });
 
+test("lean install records real checks and lets routine technical work close without human review", () => {
+  const dir = target();
+  assert.equal(init(dir, "--project=pilot-app", "--workflow=lean", "--adopt").code, 0);
+  assert.equal(JSON.parse(readFileSync(join(dir, "harness.json"), "utf8")).workflow, "lean");
+  assert.equal(existsSync(join(dir, "JOURNAL.md")), false);
+  assert.ok(readFileSync(join(dir, "AGENTS.md"), "utf8").length
+    < readFileSync(new URL("../templates/AGENTS.md", import.meta.url), "utf8").length * 0.7);
+  assert.ok(readFileSync(join(dir, "CHANGELOG.md"), "utf8").split("\n").length < 10);
+  assert.ok(existsSync(join(dir, "pilot/contract.md")) && existsSync(join(dir, "scripts/harness-evidence.mjs")));
+  const lock = JSON.parse(readFileSync(join(dir, "harness.lock"), "utf8"));
+  assert.ok(lock.files["pilot/contract.md"] && lock.files["scripts/harness-evidence.mjs"]);
+  assert.ok(existsSync(join(dir, "pilot/usage.mjs")) && lock.files["pilot/usage.mjs"]);
+  const task = readFileSync(join(dir, "pilot/contract.md"), "utf8")
+    .replace("T-###", "T-002").replace("status: ready", "status: review")
+    .replace("validation: pending", "validation: routine")
+    .replaceAll("- [ ]", "- [x]")
+    .replace("exact/path", "docs/project/brief.md")
+    .replace("Resource impact: pending", "Resource impact: none — no runtime path")
+    .replace(/^(- Behavior evidence:) .*$/m, "$1 docs/evidence/T-002.json and observed output")
+    .replace(/^(- Residual risk:) .*$/m, "$1 none");
+  writeFileSync(join(dir, "docs/tasks/T-002-pilot.md"), task);
+  const evidence = (...args) => run(join(dir, "scripts/harness-evidence.mjs"), args, dir);
+  const ok = [process.execPath, "-e", "process.stdout.write('ok')"];
+  assert.equal(evidence("T-002", "baseline", "--", ...ok).code, 0);
+  assert.equal(evidence("T-002", "task-specific", "--", process.execPath, "-e",
+    "process.stdout.write('x'.repeat(1500)); process.exit(3)").code, 3);
+  assert.equal(evidence("T-002", "task-specific", "--", ...ok).code, 0);
+  assert.equal(evidence("T-002", "final", "--", ...ok).code, 0);
+  const records = JSON.parse(readFileSync(join(dir, "docs/evidence/T-002.json"), "utf8"));
+  assert.deepEqual(records.map((r) => r.exitCode), [0, 3, 0, 0]);
+  assert.equal(records[0].outputTail, "", "successful checks should not add output to agent context");
+  assert.equal(records[1].outputTail.length, 1000, "failed output should be bounded");
+  assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  assert.equal(inside(dir, "harness-lint.mjs").code, 0, "review is allowed while technical checks finish");
+  writeFileSync(join(dir, "docs/tasks/T-002-pilot.md"), task.replace("status: review", "status: done"));
+  assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  const lint = inside(dir, "harness-lint.mjs");
+  assert.equal(lint.code, 0, lint.stderr);
+  assert.doesNotMatch(readFileSync(join(dir, "STATUS.md"), "utf8"), /T-002/, "closed work leaves lean startup context");
+});
+
+test("lean team install closes without a separate trace or journal", () => {
+  const dir = target();
+  assert.equal(init(dir, "--project=pilot-team", "--profile=team", "--workflow=lean", "--adopt").code, 0);
+  assert.equal(existsSync(join(dir, "JOURNAL.md")), false);
+  assert.equal(existsSync(join(dir, "docs/traces")), false);
+  const task = readFileSync(join(dir, "pilot/contract-team.md"), "utf8")
+    .replace("T-###", "T-002").replace("status: ready", "status: done")
+    .replace("validation: pending", "validation: routine")
+    .replaceAll("- [ ]", "- [x]").replace("exact/path", "docs/project/brief.md")
+    .replace("Resource impact: pending", "Resource impact: none — no runtime path")
+    .replace(/^(- Behavior evidence:) .*$/m, "$1 docs/evidence/T-002.json")
+    .replace(/^(- Residual risk:) .*$/m, "$1 none");
+  writeFileSync(join(dir, "docs/tasks/T-002-pilot.md"), task);
+  for (const phase of ["baseline", "task-specific", "final"]) {
+    const check = run(join(dir, "scripts/harness-evidence.mjs"),
+      ["T-002", phase, "--", process.execPath, "-e", "process.exit(0)"], dir);
+    assert.equal(check.code, 0, check.stderr);
+  }
+  assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  const lint = inside(dir, "harness-lint.mjs");
+  assert.equal(lint.code, 0, lint.stderr);
+});
+
+test("lean brownfield foundation task can close without a journal", () => {
+  const dir = target();
+  assert.equal(init(dir, "--project=existing-app", "--workflow=lean", "--adopt").code, 0);
+  let seed = readFileSync(join(dir, "docs/tasks/T-001-record-the-foundation.md"), "utf8");
+  assert.match(seed, /workflow: lean/);
+  seed = seed.replace("status: ready", "status: done").replaceAll("- [ ]", "- [x]")
+    .replace(/^(- Behavior evidence:) .*$/m, "$1 docs/decisions/D-001-tests.md")
+    .replace(/^(- Verifier:) .*$/m, "$1 independent reviewer")
+    .replace(/^(- Review evidence:) .*$/m, "$1 independent review of cited tests")
+    .replace(/^(- Residual risk:) .*$/m, "$1 none")
+    .replace(/^(- Human decision:) .*$/m, "$1 accepted by owner");
+  writeFileSync(join(dir, "docs/tasks/T-001-record-the-foundation.md"), seed);
+  writeFileSync(join(dir, "docs/decisions/D-001-tests.md"),
+    "# D-001 — Existing tests\n\n- Status: accepted\n- Date: 2026-09-26\n- Supersedes: none\n- Tasks: T-001\n- Foundation: tests\n\n## Decision\n\nUse the existing Node tests.\n");
+  const cfg = JSON.parse(readFileSync(join(dir, "harness.json"), "utf8"));
+  cfg.foundation = ["tests"];
+  writeFileSync(join(dir, "harness.json"), `${JSON.stringify(cfg, null, 2)}\n`);
+  for (const phase of ["baseline", "task-specific", "final"]) {
+    assert.equal(run(join(dir, "scripts/harness-evidence.mjs"),
+      ["T-001", phase, "--", process.execPath, "-e", "process.exit(0)"], dir).code, 0);
+  }
+  assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  assert.match(inside(dir, "harness-lint.mjs").stderr, /Human choice: accepted by <person>/);
+  writeFileSync(join(dir, "docs/decisions/D-001-tests.md"),
+    readFileSync(join(dir, "docs/decisions/D-001-tests.md"), "utf8")
+      .replace("- Foundation: tests", "- Foundation: tests\n- Human choice: accepted by owner; evidence: pilot approval"));
+  assert.equal(inside(dir, "harness-status.mjs").code, 0);
+  const lint = inside(dir, "harness-lint.mjs");
+  assert.equal(lint.code, 0, lint.stderr);
+});
+
+test("optional Claude instructions follow the installed lean workflow", () => {
+  const dir = target();
+  assert.equal(init(dir, "--project=pilot-claude", "--workflow=lean", "--claude").code, 0);
+  const close = readFileSync(join(dir, ".claude/skills/close-task/SKILL.md"), "utf8");
+  const plan = readFileSync(join(dir, ".claude/skills/plan-task/SKILL.md"), "utf8");
+  assert.match(close, /No JOURNAL or trace is required in lean/);
+  assert.match(close, /human gate only for product or consequential tasks/);
+  assert.match(plan, /workflow: lean.*pilot\/contract\.md/);
+  const lint = inside(dir, "harness-lint.mjs");
+  assert.equal(lint.code, 0, lint.stderr);
+});
+
 test("the installed manifest carries the current version, project, and profile", () => {
   const dir = target();
   init(dir, "--project=my-app", "--profile=team");
@@ -53,6 +160,38 @@ test("the installed manifest carries the current version, project, and profile",
     { harness: HARNESS.harness, project: "my-app", profile: "team" },
   );
   assert.deepEqual(cfg.budgets, HARNESS.budgets);
+});
+
+test("the install ships a lock over what it wrote, and the copy verifies on arrival", () => {
+  const bare = target();
+  init(bare, "--project=my-app");
+  const lock = JSON.parse(readFileSync(join(bare, "harness.lock"), "utf8"));
+  assert.equal(lock.source, HARNESS.project, "the lock must name the repository a change belongs in");
+  assert.ok(Object.keys(lock.files).some((p) => p.startsWith("docs/sdd/")));
+  assert.ok(!Object.keys(lock.files).some((p) => p.startsWith(".claude/")),
+    "an install without --claude must not be pinned to a vendor layer it never received");
+  assert.equal(inside(bare, "harness-lint.mjs").code, 0, "a fresh install verifies its own lock");
+
+  const full = target();
+  init(full, "--project=my-app", "--claude", "--hooks");
+  const both = JSON.parse(readFileSync(join(full, "harness.lock"), "utf8")).files;
+  assert.ok(Object.keys(both).some((p) => p.startsWith(".claude/")) && both[".githooks/pre-push"]);
+  assert.equal(inside(full, "harness-lint.mjs").code, 0, "the optional layers verify too");
+
+  appendFileSync(join(full, "docs/sdd/PROTOCOLS.md"), "\n- a local rule\n");
+  const drifted = inside(full, "harness-lint.mjs");
+  assert.equal(drifted.code, 1);
+  assert.match(drifted.stderr, /propose the change in sdd-harness, then reinstall/);
+});
+
+test("the changelog installs with the rules that point at it", () => {
+  const dir = target();
+  init(dir, "--project=my-app");
+  const changelog = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
+  assert.match(changelog, new RegExp(`^### ${HARNESS.harness.replace(/\./g, "\\.")} `, "m"),
+    "an adopter must be able to read why its version is what it is");
+  assert.doesNotMatch(readFileSync(join(dir, "docs/sdd/VERSION.md"), "utf8"), /^### \d+\.\d+\.\d+/m,
+    "the rules document must not carry the history it points at");
 });
 
 test("the agent entry point and the specification templates arrive, unfilled", () => {
@@ -104,6 +243,11 @@ test("bad arguments fail before anything is written", () => {
   const bad = init(dir, "--project=x", "--profile=duo");
   assert.equal(bad.code, 1);
   assert.match(bad.stderr, /profile must be one of solo \| team, got "duo"/);
+  assert.equal(existsSync(join(dir, "harness.json")), false);
+
+  const wrongWorkflow = init(dir, "--project=x", "--workflow=fast");
+  assert.equal(wrongWorkflow.code, 1);
+  assert.match(wrongWorkflow.stderr, /workflow must be one of standard \| lean/);
   assert.equal(existsSync(join(dir, "harness.json")), false);
 
   assert.equal(run(INIT, []).code, 1, "no target must fail");

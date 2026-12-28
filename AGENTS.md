@@ -6,7 +6,7 @@ imposes on every project that adopts it.
 ## Read first, every session
 
 1. `STATUS.md` — every task, decision, and journal entry, in one generated file.
-2. `harness.json` — the active harness version, profile, and record budgets.
+2. `harness.json` — the active harness version, profile, workflow, and record budgets.
 3. The assigned task file in `docs/tasks/`.
 
 If those three answer the question, stop reading. `docs/sdd/README.md` is the routing index.
@@ -25,7 +25,7 @@ If those three answer the question, stop reading. `docs/sdd/README.md` is the ro
 ## Repo-specific
 
 - Zero runtime dependencies. Node >= 24, built-ins only. Nothing enters `package.json`.
-- `docs/sdd/` has a hard 600-line budget. Consolidate rather than add.
+- `docs/sdd/` has the hard line budget declared in `harness.json`. Consolidate rather than add.
 - New behavior in `scripts/` ships with a test in `tests/`.
 - `templates/` is what adopters copy — never put this repo's own content there (D-012).
 - `docs/project/` is this repo's own filled specification, not a template.

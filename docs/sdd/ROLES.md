@@ -14,11 +14,14 @@
 - Deleting, skipping, relaxing, or narrowing a check to reach green is a defect, not a fix. A check
   that is genuinely wrong is changed by a decision, never by an edit made to get past it.
 - Report blockers early, with evidence.
-- Record the trace required by the active profile.
+- Record the trace in `standard`; in `lean`, keep the outcome and executed-check evidence.
+- Agents verify technical claims and resource observations; humans test usable product previews
+  and approve consequential business tradeoffs. Sensitive work may need a qualified human reviewer.
 
 ## Roles
 
-In `solo`, only the first three exist; the others are hats the same agent wears, not separate roles.
+In `standard` `solo`, the first three are hats one agent wears. In `lean`, role names describe
+responsibilities; agent count follows independent ownership and review risk, not the number of rows.
 
 | Role | Owns | Outputs |
 |---|---|---|

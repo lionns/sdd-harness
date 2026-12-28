@@ -4,6 +4,8 @@
 
 Enforced by `scripts/harness-lint.mjs`, not suggested. The limits themselves live in `harness.json`
 under `budgets` — read them there, not from a copy here that can drift.
+`taskPlanLines` measures the task through the line before its first `## Outcome`; `taskRecordLines`
+measures from that heading to EOF. Without that heading, the whole file is the plan (D-030).
 
 Exceeding a budget means the record is doing something it should not: pasting content that already
 exists elsewhere, accumulating history that belongs in `git log`, or bundling several tasks into
@@ -36,10 +38,31 @@ When handing work to another agent or session: what was read, what was concluded
 uncertain, which files changed, which checks passed or failed, which source to read next. Short
 enough to fit in the task file without duplicating the underlying documents.
 
+### Lean evidence and agent selection
+
+In `workflow: lean`, run configured baseline, task-specific, and final commands through
+`scripts/harness-evidence.mjs` using `T-### <phase> -- <command> [args...]`. The command records
+its real exit code in `docs/evidence/<task>.json`, including failures. A passing record is necessary
+but does not prove the claimed behavior; give the reviewer a direct observation or reproducible
+artifact and disclose what remains unverified. Product and consequential tasks in lean 0.12 stay
+in `review` until the human accepts; older lean tasks keep their gate. Successful check output is
+omitted; failed output is bounded.
+Do not put secrets in command output. In lean 0.12, classify resource impact before work. For
+affected runtime paths, run the same measurement command as `resource-before` and `resource-after`,
+then the final check. Compare observed latency, queries, usage, or cost against the project's budget;
+do not optimize a whole codebase from an unmeasured suggestion.
+
+Use one agent by default. Parallel implementers require separate file or interface ownership and
+isolated checkouts. Integrate in one checkout and run the common final check there. Give an
+independent verifier the goal, sources, and diff; it checks behavior without inheriting the
+implementer's conclusion. The task's `## Agents` section records mode, owners, integration, and
+verifier. Count every agent and the human's attention in the pilot measurement.
+
 ## Trace
 
 A trace is an operational record: enough evidence to explain and audit what happened, nothing more.
 It never replaces the task, the review, or a decision.
+It is required only for `standard`; lean tasks keep their outcome and check evidence instead.
 
 - **`solo`**: one `## Trace` block at the bottom of the task file. Append one dated sub-entry per
   working round. Max 25 lines total — when it fills up, compress the older rounds into one line.

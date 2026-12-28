@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // fileURLToPath, not URL.pathname: the latter leaves percent-encoding in place, so a repo under a
@@ -35,8 +36,117 @@ export function lineCount(text) {
   return text === "" ? 0 : text.replace(/\n$/, "").split(/\r?\n/).length;
 }
 
+const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const OUTCOME = /^## Outcome[ \t]*$/;
+
+/**
+ * Splits a task into its agreed plan and execution record at the first Outcome heading.
+ *
+ * Fenced regions are skipped: a task quoting `TEMPLATES.md` carries the whole template, heading
+ * included, and splitting there would measure the quote as a record (D-030, T-019). A heading
+ * inside an indented code block is not matched at all, since the pattern is anchored at column
+ * zero, so such a file counts entirely as plan — the safe direction (T-022).
+ */
+export function taskBudgetSections(text) {
+  let offset = 0;
+  let fence = null;
+  for (const line of text.split(/(?<=\n)/)) {
+    const bare = line.replace(/\r?\n$/, "");
+    const marker = FENCE.exec(bare)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+    } else if (marker) {
+      fence = marker;
+    } else if (OUTCOME.test(bare)) {
+      return { plan: text.slice(0, offset), record: text.slice(offset) };
+    }
+    offset += line.length;
+  }
+  return { plan: text, record: "" };
+}
+
+const SCRIPT_EXTENSIONS = new Set([".cjs", ".js", ".mjs", ".ts", ".tsx"]);
+
+/**
+ * Finds every configured budget property read by source under the scripts directory, nested too.
+ *
+ * The match is textual, not parsed: writing `budgets.<name>` in a comment or string under
+ * the scripts directory makes that key required in `harness.json`. Deliberate — it errs toward more
+ * enforcement, never less — but it means prose here must not spell the pattern out (D-031).
+ */
+export function enforcedBudgetKeys(root = ROOT) {
+  const keys = new Set();
+  const scan = (directory) => {
+    if (!existsSync(directory)) return;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        scan(path);
+      } else if (entry.isFile() && SCRIPT_EXTENSIONS.has(extname(entry.name))) {
+        const source = readFileSync(path, "utf8");
+        for (const match of source.matchAll(/\bbudgets\.([A-Za-z_$][\w$]*)/g)) keys.add(match[1]);
+      }
+    }
+  };
+  scan(join(root, scriptsPath("", root)));
+  return [...keys].sort();
+}
+
+/** Reports drift between configured budget keys and the checks harness-lint implements. */
+export function budgetContractProblems(budgets, enforced = enforcedBudgetKeys()) {
+  const declared = Object.keys(budgets);
+  return [
+    ...enforced.filter((key) => !declared.includes(key))
+      .map((key) => `missing \`${key}\`, which harness-lint enforces`),
+    ...declared.filter((key) => !enforced.includes(key))
+      .map((key) => `declares \`${key}\`, which harness-lint does not enforce`),
+  ];
+}
+
+/**
+ * The hash a manifest records for one file. Newlines are normalised first: a CRLF checkout of the
+ * same bytes is the same file, and hashing it as different would break Windows on arrival (D-033).
+ */
+export function fileHash(path) {
+  return createHash("sha256").update(readFileSync(path, "utf8").replace(/\r\n/g, "\n")).digest("hex");
+}
+
 export function config(root = ROOT) {
   return JSON.parse(readFileSync(join(root, "harness.json"), "utf8"));
+}
+
+/** Where a project keeps its records and scripts when `harness.json` does not say (D-038). */
+export const DEFAULT_PATHS = { docs: "docs", scripts: "scripts" };
+
+/** A single directory name: no separator, no traversal, nothing a join could escape through. */
+export const PATH_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
+
+/**
+ * The directory names this project uses for `docs` and `scripts`.
+ *
+ * Read at run time rather than baked in at install, so every vendored file stays byte-identical to
+ * the source and the lock still verifies (D-038). A missing or unreadable `harness.json` yields the
+ * defaults: the linter reports that problem itself, and a reader here must not crash first.
+ */
+export function paths(root = ROOT) {
+  let declared = {};
+  try {
+    declared = config(root).paths ?? {};
+  } catch {
+    declared = {};
+  }
+  const pick = (key) => (typeof declared[key] === "string" && PATH_NAME.test(declared[key]) ? declared[key] : DEFAULT_PATHS[key]);
+  return { docs: pick("docs"), scripts: pick("scripts") };
+}
+
+/** A `/`-separated path under the docs directory, for messages, links, and joins alike. */
+export function docsPath(sub = "", root = ROOT) {
+  return sub ? `${paths(root).docs}/${sub}` : paths(root).docs;
+}
+
+/** A `/`-separated path under the scripts directory. */
+export function scriptsPath(sub = "", root = ROOT) {
+  return sub ? `${paths(root).scripts}/${sub}` : paths(root).scripts;
 }
 
 function listMarkdown(dir, filter = () => true) {
@@ -75,12 +185,12 @@ export function section(text, name) {
 }
 
 export function tasks(root = ROOT) {
-  return listMarkdown(join(root, "docs/tasks")).map((f) => ({ ...f, meta: frontMatter(f.text) }));
+  return listMarkdown(join(root, docsPath("tasks", root))).map((f) => ({ ...f, meta: frontMatter(f.text) }));
 }
 
 export function decisions(root = ROOT) {
   // Collect every non-index file so a malformed name is reported, not silently skipped.
-  return listMarkdown(join(root, "docs/decisions"), (f) => f !== "README.md").map((f) => {
+  return listMarkdown(join(root, docsPath("decisions", root)), (f) => f !== "README.md").map((f) => {
     const title = f.text.match(/^#\s*(.+)$/m)?.[1]?.trim() ?? f.name;
     const status = f.text.match(/^-\s*Status:\s*(\S+)/m)?.[1]?.trim().toLowerCase() ?? "";
     const date = f.text.match(/^-\s*Date:\s*(\S+)/m)?.[1]?.trim() ?? "-";
@@ -100,17 +210,26 @@ export function journal(root = ROOT) {
 }
 
 export function traces(root = ROOT) {
-  return listMarkdown(join(root, "docs/traces"));
+  return listMarkdown(join(root, docsPath("traces", root)));
+}
+
+/** Where the release history lives: the root changelog, or `VERSION.md` before 0.9.0 moved it. */
+export function changelogPath(root = ROOT) {
+  const moved = join(root, "CHANGELOG.md");
+  return existsSync(moved) ? moved : join(root, docsPath("sdd/VERSION.md", root));
+}
+
+/** That file's path relative to the repository, so a failure can name the file it actually read. */
+export function changelogName(root = ROOT) {
+  return changelogPath(root) === join(root, "CHANGELOG.md") ? "CHANGELOG.md" : docsPath("sdd/VERSION.md", root);
 }
 
 /**
- * The versions `docs/sdd/VERSION.md` declares, read from its `### x.y.z` changelog headings.
- *
- * Empty when the file is missing or declares none — a repo that has dropped the changelog cannot be
- * held to it, so the caller skips the check rather than failing every task (T-004).
+ * The versions the changelog declares, read from its `### x.y.z` headings. A repository that has
+ * not moved its history yet keeps working: the fallback reads the old location (D-032).
  */
 export function knownVersions(root = ROOT) {
-  const path = join(root, "docs/sdd/VERSION.md");
+  const path = changelogPath(root);
   if (!existsSync(path)) return [];
   return [...readFileSync(path, "utf8").matchAll(/^###\s+(\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
 }
@@ -123,7 +242,7 @@ export function knownVersions(root = ROOT) {
  */
 export function specIds(root = ROOT) {
   const ids = new Set();
-  const dir = join(root, "docs/project");
+  const dir = join(root, docsPath("project", root));
   if (!existsSync(dir)) return ids;
   for (const name of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
     let parsed;
@@ -145,5 +264,5 @@ export function specIds(root = ROOT) {
 }
 
 export function sddDocLines(root = ROOT) {
-  return listMarkdown(join(root, "docs/sdd")).reduce((total, f) => total + lineCount(f.text), 0);
+  return listMarkdown(join(root, docsPath("sdd", root))).reduce((total, f) => total + lineCount(f.text), 0);
 }

@@ -1,8 +1,17 @@
 # Templates
 
+For an installed `workflow: lean`, copy `pilot/contract.md` (or `contract-team.md`) instead of the standard task file
+below. Its `## Outcome` records behavior, checks, resources, review, and the needed human decision;
+the diff and command records carry the rest. Since 0.12, classify validation and resource impact
+at task start; only product and consequential closure needs human acceptance. No journal or trace
+is needed for a lean task.
+A decision file is still for a choice that constrains
+future work, not an ordinary implementation preference.
+
 ## Task File
 
-`docs/tasks/<ID>-<slug>.md`. Budget: 120 lines. Fill sections in place — **never append history**.
+`docs/tasks/<ID>-<slug>.md`. Budgets: plan 120 lines; record 60, split at the first `## Outcome`.
+Fill sections in place — **never append history**.
 The change history of a task is `git log --follow` on its file.
 
 ````md
@@ -118,7 +127,7 @@ After creating one, add its row to `docs/decisions/README.md`.
 
 ## Journal Entry
 
-`JOURNAL.md`, append-only, newest last. Exactly one line, pipe-separated:
+`standard` only: `JOURNAL.md`, append-only, newest last. Exactly one line, pipe-separated:
 
 ```txt
 YYYY-MM-DD | T-### | done | short outcome | N files | checks result | D-###,D-###
