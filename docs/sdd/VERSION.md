@@ -1,6 +1,6 @@
 # Harness Version
 
-Version: `0.14.0` · Status: `Experimental lean mode` · Date: 2026-09-30
+Version: `0.15.0` · Status: `Experimental lean mode` · Date: 2026-12-28
 
 The active version, profile, and workflow for a project live in its `harness.json`. This file holds the rules;
 the release history is `CHANGELOG.md`, at the repository root.
@@ -22,3 +22,5 @@ the release history is `CHANGELOG.md`, at the repository root.
   its task outcome and executed-check evidence replace those duplicate records.
 - Lean tasks through 0.11 keep their per-task human acceptance; 0.12 uses risk-based validation.
 - 0.13 adds optional local usage collection to the pilot; task closure gates stay unchanged.
+- 0.15 closes tasks on declared, recorded checks. Finished work keeps the version, and the rules, it
+  closed under; git decides what is finished (D-044).

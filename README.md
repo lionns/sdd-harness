@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.14.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.15.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -150,6 +150,7 @@ implements: [FR-3]
   consequential work since 0.12.
 - **Checks** — since 0.15, with `checks` declared, a closure without a passing recorded baseline,
   task-specific, and final run, or whose final run was not the declared one.
+- **Freshness** — a new closure whose code changed after its recorded final check.
 - **Version** — a new closure that declares an older version than the project's to avoid its rules.
 - **Identity** — a task or decision id claimed by two files.
 - **Foundation** — no task past `ready` while a declared topic has no accepted decision.

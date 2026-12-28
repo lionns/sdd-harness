@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync, readlinkSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -178,6 +178,48 @@ export function closedAtHead(root = ROOT) {
     at = end + size + 2;
   }
   return closed;
+}
+
+/** A path as `git hash-object --stdin-paths` reads one: C-quoted when a bare line would misread. */
+const stdinPath = (path) => (/^"|\n/.test(path)
+  ? `"${path.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"` : path);
+
+/**
+ * One hash naming the code in the working tree, or null when git cannot answer (D-041).
+ *
+ * It covers the path and git blob id of every tracked or unignored file, so staging or committing
+ * the same bytes does not change it. The harness's own records are left out: writing the outcome of
+ * a task must not void the evidence that supports it. A nested repository or submodule counts by the
+ * commit it is on, so uncommitted edits inside one are not seen.
+ */
+export function fingerprint(root = ROOT) {
+  const listing = git(root, ["ls-files", "-z", "-co", "--exclude-standard"]);
+  const where = git(root, ["rev-parse", "--show-toplevel", "--show-prefix"]);
+  if (listing === null || where === null) return null;
+  // hash-object resolves the paths it is fed from the top of the repository, not from `root`.
+  const [top, prefix] = where.toString("utf8").split("\n");
+  const records = ["tasks", "decisions", "traces", "evidence"].map((dir) => `${docsPath(dir, root)}/`);
+  const ours = (path) => path === "STATUS.md" || path === "JOURNAL.md" || records.some((dir) => path.startsWith(dir));
+
+  const ids = new Map();
+  const files = [];
+  for (const path of new Set(listing.toString("utf8").split("\0"))) {
+    if (!path || ours(path)) continue;
+    const full = join(root, path);
+    const stat = lstatSync(full, { throwIfNoEntry: false });
+    if (!stat) continue; // Tracked but deleted: its absence is what the hash records.
+    if (stat.isSymbolicLink()) ids.set(path, `link ${readlinkSync(full)}`);
+    else if (stat.isDirectory()) ids.set(path, `repo ${git(full, ["rev-parse", "HEAD"])?.toString("utf8").trim() ?? "empty"}`);
+    else files.push(path);
+  }
+  const hashed = git(top, ["hash-object", "--stdin-paths"], files.map((path) => `${stdinPath(prefix + path)}\n`).join(""));
+  if (hashed === null) return null;
+  const blobs = hashed.toString("utf8").split("\n");
+  files.forEach((path, i) => ids.set(path, blobs[i]));
+
+  const hash = createHash("sha256");
+  for (const path of [...ids.keys()].sort()) hash.update(`${path}\0${ids.get(path)}\0`);
+  return hash.digest("hex");
 }
 
 /** Where a project keeps its records and scripts when `harness.json` does not say (D-038). */

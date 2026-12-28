@@ -20,6 +20,7 @@ For `workflow: standard`:
 1. Before setting `done`, run `node scripts/harness-evidence.mjs <task> task-specific -- <command>`,
    then `<task> final`, which runs what `harness.json` declares under `checks`. If either fails, the
    task stays `doing`, `review`, or `blocked`. Without `checks`, use `quality-gates.md` by hand.
+   Changing code after this voids it: set the task back to `doing` and run both again.
 2. Every acceptance criterion in the task file is checked, or it is not done.
 3. Fill `## Outcome` in place. Never append history; `git log --follow` on the task file is the
    history.

@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   ROOT, config, tasks, decisions, journal, traces, knownVersions, changelogName, specIds, section, sddDocLines, lineCount, fileHash,
-  budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead,
+  budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint,
   TASK_STATES, DECISION_STATES, PATH_NAME, CHECK_PHASES,
 } from "./lib/harness.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
@@ -130,6 +130,7 @@ uniqueIds("decisions/", decisions());
 // task could be affected, so a project on older versions never pays for it or hears about it.
 const closing = tasks().filter((t) => t.meta?.status === "done");
 const versioned = since(cfg.harness, 15) && closing.length > 0;
+let currentCode; // Hashing the tree is only worth its time when a new closure has to be compared.
 const held = versioned ? closedAtHead() : new Set();
 if (held === null) {
   notices.push("no git commit to compare with — a closure's declared version and checks were not compared with harness.json (D-044)");
@@ -310,6 +311,19 @@ for (const task of tasks()) {
           if (isNewClosure && checksDeclared && !checksWrong.length && cfg.checks.final.length
               && ran !== "[]" && ran !== JSON.stringify(cfg.checks.final)) {
             fail(where, "the recorded final run does not match `checks.final` in harness.json — run it again");
+          }
+          if (isNewClosure && since(task.meta.harness, 15)) {
+            const [specificCode, finalCode] = ["task-specific", "final"].map((phase) => lastRun(records, phase)[0]?.code);
+            currentCode ??= fingerprint();
+            // A declared check is often this linter, which cannot pass while the closure is still wrong.
+            const again = "set the task back to `doing`, run the task-specific and final checks again, then close it (D-041)";
+            if (!specificCode || !finalCode) {
+              fail(where, `the recorded evidence does not name the code it checked — ${again}`);
+            } else if (specificCode !== finalCode) {
+              fail(where, `the task-specific and final checks saw different code — ${again}`);
+            } else if (finalCode !== currentCode) {
+              fail(where, `code changed after the recorded final check — ${again}`);
+            }
           }
           if (records.length && records.at(-1)?.phase !== "final") {
             fail(where, "the last recorded check must be final; rerun it after any later check");

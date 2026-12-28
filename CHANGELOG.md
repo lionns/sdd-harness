@@ -4,6 +4,30 @@ Every released version of the SDD harness, newest first. The rules that govern a
 `MAJOR`, `MINOR` and `PATCH` mean, and what a change to the harness requires — live in
 [`docs/sdd/VERSION.md`](docs/sdd/VERSION.md).
 
+### 0.15.0 — 2026-12-28
+
+A task closes on what its checks did, not on what its record says they did. D-039, D-040, D-041,
+D-044. Four ways to close a task that had not been verified, all reproduced on 0.14.0, now fail.
+
+- **Declared checks** (D-040). `harness.json` accepts `checks`, with `baseline` and `final` lists of
+  commands. `harness-evidence <task> baseline|final` runs them, records their exit codes in
+  `docs/evidence/`, and refuses a command passed by hand. Closing a task needs passing baseline,
+  task-specific, and final runs in `standard` as well as `lean`. Every install gets the script.
+- **Evidence names its code** (D-041). Each entry carries a hash of the code it saw. Changing code
+  after the final check voids it until the checks run again. The harness's own records do not count.
+- **Criteria and ids** (D-039). A closed task needs at least one checked criterion. A task or
+  decision id claimed by two files fails, whatever version it closed under.
+- **Current version** (D-044). A new closure declares the project's version, so an older one cannot be
+  used to avoid newer rules.
+
+Migration from 0.14.0: there is no in-place upgrade, and `--force` overwrites project-owned files.
+Install 0.15.0 into an empty directory with the same flags, and copy over the files its
+`harness.lock` lists, the lock itself, and `CHANGELOG.md`. Then set `harness` to `0.15.0` and add
+`checks`, for example `{"baseline": [["npm", "test"]], "final": [["npm", "test"]]}`. Without `checks`
+the earlier closure rules hold and lint prints a notice. Tasks already closed in git stay as they are; an open
+one moves to `harness: 0.15.0` when it closes. Rename any duplicated id. Evidence can still be edited
+by hand, so run the declared checks in CI too.
+
 ### 0.14.0 — 2026-09-30
 
 A project may name its documentation and scripts directories with `paths` in `harness.json`, for

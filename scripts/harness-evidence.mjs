@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, config, docsPath, checksProblems, CHECK_PHASES } from "./lib/harness.mjs";
+import { ROOT, config, docsPath, checksProblems, fingerprint, CHECK_PHASES } from "./lib/harness.mjs";
 
 const stop = (message) => {
   console.error(message);
@@ -52,18 +52,25 @@ try {
 
 // One timestamp per invocation: entries that share it are one run, and a run passes as a whole.
 const at = new Date().toISOString();
+const before = fingerprint();
+const run = [];
 let failed = 0;
 for (const [command, ...args] of declared ? cfg.checks[phase] : [given]) {
   const result = spawnSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
   const exitCode = result.status ?? 1;
   const outputTail = exitCode === 0 && !phase.startsWith("resource-")
     ? "" : `${result.stdout ?? ""}${result.stderr ?? ""}`.slice(-1000);
-  records.push({ at, phase, command: [command, ...args], exitCode, outputTail });
+  run.push({ at, phase, command: [command, ...args], exitCode, outputTail });
   failed ||= exitCode;
   console.log(`harness-evidence: ${taskId} ${phase} exited ${exitCode}: ${[command, ...args].join(" ")}`);
   if (exitCode !== 0 && outputTail) console.error(outputTail);
   if (result.error) console.error(`harness-evidence: ${result.error.message}`);
 }
+// The code the run left behind is the code a closure is compared with (D-041). A check that rewrites
+// files tested something else first, which is worth saying; running it again settles it.
+const code = fingerprint();
+if (code !== before) console.error("harness-evidence: the checks changed files while running; run them again so the evidence covers the result");
+records.push(...run.map((entry) => (code ? { ...entry, code } : entry)));
 mkdirSync(join(ROOT, docsPath("evidence")), { recursive: true });
 writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`);
 console.log(`harness-evidence: recorded in ${record}`);

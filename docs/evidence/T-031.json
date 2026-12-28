@@ -1,0 +1,88 @@
+[
+  {
+    "at": "2026-12-28T16:33:53.441Z",
+    "phase": "baseline",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": ""
+  },
+  {
+    "at": "2026-12-28T16:37:46.565Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/fingerprint.test.mjs",
+      "tests/configured-paths.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "1f5ef3463774a0f77170e15e32cfb3b4018b85e3aaf9cef849178037421a52f8"
+  },
+  {
+    "at": "2026-12-28T16:38:00.600Z",
+    "phase": "final",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "1f5ef3463774a0f77170e15e32cfb3b4018b85e3aaf9cef849178037421a52f8"
+  },
+  {
+    "at": "2026-12-28T16:39:04.315Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/fingerprint.test.mjs",
+      "tests/configured-paths.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "5cab8ed77a36751beaeb86e24315ed5e29803bbb9f978b97cca5d7c958d5c2c5"
+  },
+  {
+    "at": "2026-12-28T16:39:17.883Z",
+    "phase": "final",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "exitCode": 1,
+    "outputTail": "id or absent counters and identity cannot produce complete coverage (9.217375ms)\n✔ rejects ambiguous duplicate sessions, symlink aliases, and cross-session responses (4.363958ms)\n✔ malformed log diagnostics never echo private input (1.497583ms)\n✔ CLI resolves paths from the manifest directory, including spaces (51.808417ms)\n✔ paired summaries load matching usage files and exclude partial coverage (128.4875ms)\n✔ Claude subagents sharing the parent's session ID are counted separately (1.9405ms)\n✔ the version package.json declares is the version harness.json declares (0.387209ms)\nℹ tests 178\nℹ suites 0\nℹ pass 178\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 17110.753792\nharness-status: regenerated 1 file(s)\nharness-lint: 2 problem(s)\n\n  docs/tasks/T-031-bind-evidence-to-code.md\n    the task-specific and final checks saw different code — run both again (D-041)\n  docs/tasks/T-031-bind-evidence-to-code.md\n    the last recorded check must be final; rerun it after any later check\n",
+    "code": "5cab8ed77a36751beaeb86e24315ed5e29803bbb9f978b97cca5d7c958d5c2c5"
+  },
+  {
+    "at": "2026-12-28T16:39:49.978Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/fingerprint.test.mjs",
+      "tests/configured-paths.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "ecc08ed5c8669bb96bf07ce04e0ff6696c14f730ed84c94441ef5cd8bd112b09"
+  },
+  {
+    "at": "2026-12-28T16:40:03.986Z",
+    "phase": "final",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "ecc08ed5c8669bb96bf07ce04e0ff6696c14f730ed84c94441ef5cd8bd112b09"
+  }
+]
