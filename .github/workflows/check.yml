@@ -36,3 +36,4 @@ jobs:
       # Before `check`, which regenerates STATUS.md and would hide a stale one.
       - run: node scripts/harness-lint.mjs
       - run: node --run check
+        if: ${{ !cancelled() }}

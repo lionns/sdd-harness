@@ -514,7 +514,8 @@ if (sdd > budgets.sddDocsTotalLines) {
 for (const [path, render] of [["STATUS.md", renderStatus], [docsPath("decisions/README.md"), renderDecisionIndex]]) {
   const full = join(ROOT, path);
   const current = existsSync(full) ? readFileSync(full, "utf8") : null;
-  if (current !== render()) fail(path, `stale — run \`node ${scriptsPath("harness-status.mjs")}\``);
+  // A Windows checkout may hold the same file with CRLF, which is not a stale one (T-037).
+  if (current?.replace(/\r\n/g, "\n") !== render()) fail(path, `stale — run \`node ${scriptsPath("harness-status.mjs")}\``);
 }
 
 // A backlog is not a defect, so this never changes the exit code — it only makes the gap between
