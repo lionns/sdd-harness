@@ -35,3 +35,4 @@
 2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
 2026-12-28 | T-031 | done | evidence names the code it checked; 0.15.0 ready to release | 18 files | tests 178/178, lint clean | D-041
 2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -
+2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045

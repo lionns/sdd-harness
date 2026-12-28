@@ -43,6 +43,7 @@ Harness `0.15.0` · profile `solo`
 | [T-030](docs/tasks/T-030-run-declared-checks.md) | `done` | Make closing a task depend on the recorded result of commands declared in harness.json, in both workflows. |
 | [T-031](docs/tasks/T-031-bind-evidence-to-code.md) | `done` | Make evidence stop counting once the code it checked has changed, then release T-029 to T-031 as 0.15.0. |
 | [T-035](docs/tasks/T-035-independent-review-0-15.md) | `done` | Reproduce the findings Codex reported on pull request 5, and fix the confirmed ones before 0.15.0 is merged. |
+| [T-036](docs/tasks/T-036-second-review-0-15.md) | `done` | Fix what the second Codex review found in the fixes of T-035, and stop a closure from being committed with unchecked code. |
 
 ## Next
 
@@ -54,10 +55,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
+- 2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045
 - 2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -
 - 2026-12-28 | T-031 | done | evidence names the code it checked; 0.15.0 ready to release | 18 files | tests 178/178, lint clean | D-041
 - 2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
 - 2026-12-28 | T-029 | done | closure needs a checked criterion; an id belongs to one file | 5 files | tests 150/150, lint clean | D-039
-- 2026-09-30 | T-028 | done | adopters name docs and scripts directories; init refuses case-only collisions | 26 files | tests 144/144, case-sensitive 144/144, lint clean | D-038
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

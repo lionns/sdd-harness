@@ -98,13 +98,21 @@ A task closes on what its checks did, not on what its record says they did. Name
 ```
 
 Commands start without a shell. `node --run <script>` runs a `package.json` script on every platform;
-on Windows `npm` is a `.cmd` file that cannot be started this way.
+on Windows `npm` is a `.cmd` file that cannot be started this way. Unlike `npm test`, it skips `pretest`
+and `posttest`: list those as commands of their own if your checks depend on them.
 
 A new install declares both lists empty, and an empty list blocks closing a task. `--adopt` and
 projects from before 0.15 declare none, which keeps the earlier rules and prints a notice until you
 do. The commands live in a governed file, so weakening one shows up in a diff that needs approval.
-This catches shortcuts and mistakes; an evidence file can still be edited by hand, so run the same
-commands in CI.
+
+This catches shortcuts and mistakes, not someone set on getting around it. It does not see:
+
+- an evidence file edited by hand, or checks redefined halfway through a task;
+- uncommitted edits inside a submodule, which counts by the commit it is on;
+- one command that changes code and puts it back before it ends;
+- a closure committed before the linter ran on it.
+
+Run the same commands in CI to cover them.
 
 ## The loop
 
@@ -155,6 +163,8 @@ implements: [FR-3]
   task-specific, and final run, or whose final run was not the declared one.
 - **Freshness** — a new closure whose code changed during or after its recorded checks. In a monorepo
   the whole repository counts, because a package's checks may read its siblings.
+- **Staging** — a new closure while a file is staged with other contents than were checked, or, once
+  the closure itself is staged, while any code it was checked with is not.
 - **Version** — a new closure that declares an older version than the project's to avoid its rules.
 - **Identity** — a task or decision id claimed by two files.
 - **Foundation** — no task past `ready` while a declared topic has no accepted decision.

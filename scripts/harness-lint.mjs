@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   ROOT, config, tasks, decisions, journal, traces, knownVersions, changelogName, specIds, section, sddDocLines, lineCount, fileHash,
-  budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint, outsideFences, GitError,
+  budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint, inRepository, outsideFences, stagedElsewhere, GitError,
   TASK_STATES, DECISION_STATES, PATH_NAME, CHECK_PHASES,
 } from "./lib/harness.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
@@ -126,6 +126,12 @@ const lastRun = (records, phase) => {
   const last = records.findLast((item) => item?.phase === phase);
   return last?.at === undefined ? [last].filter(Boolean) : records.filter((item) => item?.phase === phase && item.at === last.at);
 };
+/** True when `version` comes before `other`; false when either is not x.y.z. */
+const older = (version, other) => {
+  const [a, b] = [version, other].map((value) => VERSION.exec(value ?? "")?.slice(1).map(Number));
+  const at = a && b ? a.findIndex((part, i) => part !== b[i]) : -1;
+  return at !== -1 && a[at] < b[at];
+};
 const passed = (record) => record.exitCode === 0 && Array.isArray(record.command) && record.command.length > 0;
 const fieldValue = (body, field) => body.match(new RegExp(`^-\\s*${field}:\\s*(.*)$`, "im"))?.[1]?.trim();
 const filled = (value) => Boolean(value && !/^(pending|\.\.\.|path\b)/i.test(value));
@@ -151,6 +157,9 @@ const closing = tasks().filter((t) => t.meta?.status === "done");
 const versioned = since(cfg.harness, 15) && closing.length > 0;
 let currentCode; // Hashing the tree is only worth its time when a new closure has to be compared.
 const held = versioned ? askGit(() => closedAtHead()) : new Map();
+// Before the first commit nothing says which closures are finished, so each is held to what can be
+// checked without one: its order, the declared commands, and what is staged (D-045).
+const unborn = held === null && inRepository();
 if (held === null) {
   notices.push("no git commit to compare with — a closure's declared version and checks were not compared with harness.json (D-044)");
 }
@@ -236,7 +245,8 @@ for (const task of tasks()) {
   // again, under the current rules; moving it anywhere else would only shed rules.
   const heldVersion = held?.get(String(task.meta.id));
   const isNewClosure = versioned && Boolean(held) && task.meta.status === "done" && heldVersion !== task.meta.harness;
-  if (isNewClosure && heldVersion !== undefined && task.meta.harness !== cfg.harness) {
+  if (isNewClosure && heldVersion !== undefined
+      && (task.meta.harness !== cfg.harness || older(task.meta.harness, heldVersion))) {
     fail(where, `HEAD holds this closure under harness ${heldVersion} — restore that version, or close the task again under ${cfg.harness} (D-044)`);
   } else if (isNewClosure && task.meta.harness && task.meta.harness !== cfg.harness) {
     fail(where, `closes under harness ${task.meta.harness}, but the project runs ${cfg.harness} — declare the current version and meet its rules (D-044)`);
@@ -329,21 +339,25 @@ for (const task of tasks()) {
             const run = lastRun(records, phase);
             if (!run.length || !run.every(passed)) fail(where, `${closure} needs a passing recorded ${phase} command`);
           }
+          const fresh = (isNewClosure || unborn) && since(task.meta.harness, 15);
+          const orCommit = unborn ? ", or commit finished work first" : "";
           // Only for a closure being made now: the declared checks may change once it is history, and
           // a baseline legitimately predates a task that changes them.
-          if (isNewClosure && checksDeclared && since(task.meta.harness, 15)) {
+          if (fresh && checksDeclared) {
             const baseline = lastRun(records, "baseline");
             if (baseline.length && !baseline.every((item) => item.declared === true)) {
               fail(where, "the recorded baseline was not run from `checks.baseline` in harness.json — set the task back to `doing` and run baseline, task-specific, and final in order (D-040)");
+            } else if (baseline.some((item) => item.changed)) {
+              fail(where, "the recorded baseline run changed files, so it did not check the code it left — set the task back to `doing` and run baseline, task-specific, and final in order (D-041)");
             } else if (records.findLastIndex((item) => item?.phase === "baseline")
                 > records.findLastIndex((item) => item?.phase === "task-specific")) {
               fail(where, "the baseline must run before the task-specific check — set the task back to `doing` and run baseline, task-specific, and final in order (D-040)");
             }
           }
           const ran = JSON.stringify(lastRun(records, "final").map((item) => item.command));
-          if (isNewClosure && checksDeclared && !checksWrong.length && cfg.checks.final.length
+          if ((fresh || isNewClosure) && checksDeclared && !checksWrong.length && cfg.checks.final.length
               && ran !== "[]" && ran !== JSON.stringify(cfg.checks.final)) {
-            fail(where, "the recorded final run does not match `checks.final` in harness.json — run it again");
+            fail(where, `the recorded final run does not match \`checks.final\` in harness.json — run it again${orCommit}`);
           }
           if (isNewClosure && since(task.meta.harness, 15)) {
             const [specificRun, finalRun] = ["task-specific", "final"].map((phase) => lastRun(records, phase)[0]);
@@ -360,6 +374,11 @@ for (const task of tasks()) {
             } else if (currentCode && finalCode !== currentCode) {
               fail(where, `code changed after the recorded final check — ${again}`);
             }
+          }
+          const elsewhere = fresh ? askGit(() => stagedElsewhere(task.name)) ?? [] : [];
+          if (elsewhere.length) {
+            const more = elsewhere.length > 3 ? `, and ${elsewhere.length - 3} more` : "";
+            fail(where, `what is staged is not the code that was checked: ${elsewhere.slice(0, 3).join(", ")}${more} — stage it as checked, or set it aside and run the checks again (D-045)`);
           }
           if (records.length && records.at(-1)?.phase !== "final") {
             fail(where, "the last recorded check must be final; rerun it after any later check");

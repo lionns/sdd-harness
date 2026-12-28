@@ -48,6 +48,7 @@ is often one of those commands. Without `checks`, lean passes all three by hand.
 Each entry names the code it saw, across the whole repository, this project's records aside. If code
 changes before the closure is committed, or a check itself changes it, reopen the task and run the
 task-specific and final checks again (D-041). The baseline comes first and is the declared one.
+Stage the closure together with the code it was checked with; anything else staged fails (D-045).
 Each real exit code is recorded in `docs/evidence/<task>.json`, including failures. A passing record is necessary
 but does not prove the claimed behavior; give the reviewer a direct observation or reproducible
 artifact and disclose what remains unverified. Product and consequential tasks in lean 0.12 stay

@@ -7,7 +7,7 @@ Every released version of the SDD harness, newest first. The rules that govern a
 ### 0.15.0 — 2026-12-28
 
 A task closes on what its checks did, not on what its record says they did. D-039, D-040, D-041,
-D-044. Four ways to close a task that had not been verified, all reproduced on 0.14.0, now fail.
+D-044, D-045. Four ways to close a task that had not been verified, all reproduced on 0.14.0, now fail.
 
 - **Declared checks** (D-040). `harness.json` accepts `checks`, with `baseline` and `final` lists of
   commands. `harness-evidence <task> baseline|final` runs them, records their exit codes in
@@ -16,6 +16,7 @@ D-044. Four ways to close a task that had not been verified, all reproduced on 0
 - **Evidence names its code** (D-041). Each entry carries a hash of the code it saw. Changing code
   after the final check voids it until the checks run again, and so does a check that rewrites files.
   The whole repository counts, siblings in a monorepo included; the harness's own records do not.
+- **Staged code** (D-045). A closure is refused when what is staged is not the code that was checked.
 - **Criteria and ids** (D-039). A closed task needs at least one checked criterion. A task or
   decision id claimed by two files fails, whatever version it closed under.
 - **Current version** (D-044). A new closure declares the project's version, so an older one cannot be
@@ -27,7 +28,8 @@ Migration from 0.14.0: there is no in-place upgrade, and `--force` overwrites pr
 Install 0.15.0 into an empty directory with the same flags, and copy over the files its
 `harness.lock` lists, the lock itself, and `CHANGELOG.md`. Then set `harness` to `0.15.0` and add
 `checks`, for example
-`{"baseline": [["node", "--run", "test"]], "final": [["node", "--run", "test"]]}`. In `lean`, keep your
+`{"baseline": [["node", "--run", "test"]], "final": [["node", "--run", "test"]]}`. `node --run` skips
+`pretest` and `posttest`; list them if your checks need them. In `lean`, keep your
 `CHANGELOG.md` and add the heading `### 0.15.0` to it: the installed one names only its own version,
 and finished tasks need theirs. Without `checks` the earlier closure rules hold and lint prints a
 notice. Tasks already closed in git stay as they are; an open

@@ -1,59 +1,15 @@
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeRepo, cleanup, lint, status, task, version } from "./helpers/fixture.mjs";
+import { makeRepo, lint, status, task } from "./helpers/fixture.mjs";
+import { PASS, at, commit, configure, evidence, extra, git, js, lintWith, ok, project, record, setTask } from "./helpers/closure.mjs";
 import { fingerprint } from "../scripts/lib/harness.mjs";
 
 // The independent review of 0.15.0 (T-035). Each test is one confirmed finding, numbered as reported.
-const extra = [];
-after(() => { cleanup(); for (const dir of extra) rmSync(dir, { recursive: true, force: true }); });
-
-const js = (code) => [process.execPath, "-e", code];
-const PASS = js("process.exit(0)");
-const git = (root, ...args) => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args],
-    { cwd: root, encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-};
-const evidence = (root, ...args) => spawnSync(process.execPath, [join(root, "scripts/harness-evidence.mjs"), "T-001", ...args],
-  { cwd: root, encoding: "utf8" });
-const ok = (result) => assert.equal(result.status, 0, result.stderr);
-const lintWith = (root, env) => spawnSync(process.execPath, [join(root, "scripts/harness-lint.mjs")],
-  { cwd: root, encoding: "utf8", env: { ...process.env, ...env } });
-const configure = (root, change) => {
-  const path = join(root, "harness.json");
-  const cfg = JSON.parse(readFileSync(path, "utf8"));
-  change(cfg);
-  writeFileSync(path, JSON.stringify(cfg));
-};
-const setTask = (root, contents, docs = "docs") => {
-  writeFileSync(join(root, docs, "tasks/T-001-a.md"), contents);
-  status(root);
-};
-const commit = (root, message) => { git(root, "add", "-A"); git(root, "commit", "-qm", message); };
-const at = (state, harness = "0.15.0") => task({ harness, status: state });
-
-function project({ checks = { baseline: [PASS], final: [PASS] }, open = at("doing"), config = {}, sdd = {} } = {}) {
-  const root = makeRepo({
-    config: { harness: "0.15.0", ...(checks ? { checks } : {}), ...config },
-    tasks: { "T-001-a.md": open }, sdd,
-    journal: "2026-12-28 | T-001 | done | fixture | 1 file | ok | -",
-  });
-  writeFileSync(join(root, "app.js"), "one\n");
-  git(root, "init", "-q");
-  commit(root, "start");
-  return root;
-}
-const record = (root) => {
-  ok(evidence(root, "baseline"));
-  ok(evidence(root, "task-specific", "--", ...PASS));
-  ok(evidence(root, "final"));
-};
-
 test("1: a check that rewrites code after testing it does not support a closure", () => {
   const root = project();
   ok(evidence(root, "baseline"));

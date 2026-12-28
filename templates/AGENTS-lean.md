@@ -4,7 +4,8 @@ Read `STATUS.md`, `harness.json`, and the assigned task. Open only needed source
 `docs/project/` defines behavior; ask when it conflicts with the task.
 
 Classify validation and resource impact before implementation. Run the baseline with
-`node scripts/harness-evidence.mjs <task> baseline`; `harness.json` declares its commands. Stay in scope. Verify claims against sources or observations;
+`node scripts/harness-evidence.mjs <task> baseline`; `harness.json` declares its commands. If it
+declares no `checks`, propose this project's commands before anything else. Stay in scope. Verify claims against sources or observations;
 label assumptions. Run task-specific and final checks through the same tool. Measure affected
 runtime paths before and after. Agents own technical review; show the human a usable preview for
 product work and plain-language tradeoffs for consequential choices.

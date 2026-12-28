@@ -17,9 +17,10 @@ decisions: []
 
 ## Scope
 
+- Declare `checks` first: `harness-evidence` has no baseline to run until `harness.json` names it.
 - Record each applicable foundation topic in one accepted decision with a source path.
-- Configure `docs/project/quality-gates.md` from the existing test strategy, and declare the same
-  commands as `checks` in `harness.json`.
+- Configure `docs/project/quality-gates.md` from the existing test strategy, with the same
+  commands as `checks`.
 - Set `harness.json` foundation to exactly the settled topics.
 - Preserve existing behavior; defer an unknown topic with an accepted decision and trigger.
 - Resource impact: none — this task records current choices without changing runtime behavior.
