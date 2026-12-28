@@ -60,7 +60,7 @@ test("WHEN installed with named directories THE SYSTEM SHALL pass status, lint, 
 
   // The same gates an adopter runs, from where git and Claude Code run them.
   assert.equal(execFileSync("sh", [join(dir, ".githooks/pre-push")], { cwd: dir, encoding: "utf8" }).includes("clean"), true);
-  const gate = run(join(dir, ".claude/hooks/harness-gate.mjs"), [], dir, JSON.stringify({ cwd: dir }));
+  const gate = run(join(dir, ".agents/hooks/harness-gate.mjs"), ["claude"], dir, JSON.stringify({ cwd: dir }));
   assert.equal(gate.code, 0);
 
   assert.match(readFileSync(join(dir, "AGENTS.md"), "utf8"), new RegExp(`node ${BIN}/harness-evidence\\.mjs`));

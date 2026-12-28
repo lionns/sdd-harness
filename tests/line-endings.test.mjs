@@ -13,7 +13,7 @@ after(() => rmSync(base, { recursive: true, force: true }));
 
 const run = (command, args, cwd) => spawnSync(command, args, { cwd, encoding: "utf8" });
 const git = (cwd, ...args) => {
-  const result = run("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], cwd);
+  const result = run("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args], cwd);
   assert.equal(result.status, 0, result.stderr);
 };
 

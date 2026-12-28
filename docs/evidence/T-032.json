@@ -1,0 +1,86 @@
+[
+  {
+    "at": "2026-12-28T17:31:20.031Z",
+    "phase": "baseline",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "d411d579f3d2becd10970dc899666d8f017d4a828554b0061a8e66d3f4d19606"
+  },
+  {
+    "at": "2026-12-28T17:33:14.083Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs",
+      "tests/configured-paths.test.mjs",
+      "tests/lock.test.mjs"
+    ],
+    "exitCode": 1,
+    "outputTail": "    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\ntest at tests/init.test.mjs:88:1\n✖ lean team install closes without a separate trace or journal (390.625792ms)\n  AssertionError [ERR_ASSERTION]: harness-lint: 1 problem(s)\n  \n    docs/tasks/T-002-pilot.md\n      harness \"0.15.0\" is not a version in CHANGELOG.md (0.16.0)\n  \n  \n  1 !== 0\n  \n      at TestContext.<anonymous> (file:///Users/lionns/Workspace/cosmiq/ia/sdd-harness-plan/tests/init.test.mjs:108:10)\n      at Test.runInAsyncScope (node:async_hooks:226:14)\n      at Test.run (node:internal/test_runner/test:1366:25)\n      at Test.processPendingSubtests (node:internal/test_runner/test:946:18)\n      at Test.postRun (node:internal/test_runner/test:1506:19)\n      at Test.run (node:internal/test_runner/test:1431:12)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:946:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "code": "c65558d625d92380c37707ec768d7c1e9160670429d6fedb69eb8ccf739605b6"
+  },
+  {
+    "at": "2026-12-28T17:33:27.092Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs",
+      "tests/configured-paths.test.mjs",
+      "tests/lock.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "4c6a8d532ea6a214eb17806d1724d22e828b6d3b9a77f20f9481eac4fed27ed3"
+  },
+  {
+    "at": "2026-12-28T17:33:36.197Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 1,
+    "outputTail": "unted separately (2.387417ms)\n✔ the version package.json declares is the version harness.json declares (0.414083ms)\nℹ tests 230\nℹ suites 0\nℹ pass 228\nℹ fail 1\nℹ cancelled 0\nℹ skipped 1\nℹ todo 0\nℹ duration_ms 21551.71175\n\n✖ failing tests:\n\ntest at tests/readme.test.mjs:13:1\n✖ the version the README announces is the version harness.json declares (0.968667ms)\n  AssertionError [ERR_ASSERTION]: README says 0.15.0, harness.json says 0.16.0\n  \n  '0.15.0' !== '0.16.0'\n  \n      at TestContext.<anonymous> (file:///Users/lionns/Workspace/cosmiq/ia/sdd-harness-plan/tests/readme.test.mjs:16:10)\n      at Test.runInAsyncScope (node:async_hooks:226:14)\n      at Test.run (node:internal/test_runner/test:1366:25)\n      at Test.start (node:internal/test_runner/test:1226:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: '0.15.0',\n    expected: '0.16.0',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n",
+    "declared": true,
+    "code": "4c6a8d532ea6a214eb17806d1724d22e828b6d3b9a77f20f9481eac4fed27ed3"
+  },
+  {
+    "at": "2026-12-28T17:34:21.242Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs",
+      "tests/configured-paths.test.mjs",
+      "tests/lock.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "ea5a32091e0fbbb9d0b99e590c2168c6d15819b464cb9833b97d44c095afc25e"
+  },
+  {
+    "at": "2026-12-28T17:34:30.449Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "ea5a32091e0fbbb9d0b99e590c2168c6d15819b464cb9833b97d44c095afc25e"
+  }
+]

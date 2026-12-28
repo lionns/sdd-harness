@@ -1,0 +1,42 @@
+[
+  {
+    "at": "2026-12-28T17:35:19.516Z",
+    "phase": "baseline",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "ea5a32091e0fbbb9d0b99e590c2168c6d15819b464cb9833b97d44c095afc25e"
+  },
+  {
+    "at": "2026-12-28T17:36:20.882Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/init.test.mjs",
+      "tests/lock.test.mjs",
+      "tests/hooks.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "70e854b504f8dd098e44a177c5703c79d7709629309cc67c79413648cfb9ddb9"
+  },
+  {
+    "at": "2026-12-28T17:36:31.115Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "70e854b504f8dd098e44a177c5703c79d7709629309cc67c79413648cfb9ddb9"
+  }
+]

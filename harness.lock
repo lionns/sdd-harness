@@ -1,5 +1,5 @@
 {
-  "harness": "0.15.0",
+  "harness": "0.16.0",
   "source": "sdd-harness",
   "algorithm": "sha256",
   "files": {
@@ -8,14 +8,14 @@
     "docs/sdd/README.md": "2f27fd5f6a68df410c9ca89ee14625985ec0c0deb5e79af660a5f0d813607a3b",
     "docs/sdd/ROLES.md": "89e57d1e89b200902578ef57307a354aac8704d9eff6d95528dc4cf6e55a7fd4",
     "docs/sdd/TEMPLATES.md": "6fd5eaad887b87d0c0b841fe78d654a0d02786216b5baa30cab95191458d0a3c",
-    "docs/sdd/VERSION.md": "51ba54ce8c5ded11808b0cced2f42c1718e5592982d6d1ce757a0efa774d276a",
+    "docs/sdd/VERSION.md": "872c6d020d3380c14d05dc82f3fe1dcfe6dd1e95306999809ab96327c9c74794",
     "scripts/lib/harness.mjs": "b1f9485ba4edb0a276bcf3e810de7c5ed6099f3eb9f59e6e73a73bdffb8eb259",
     "scripts/harness-status.mjs": "8f6fefddc6c0f9cd73f3dd7af554c9ba6a79869e18654245b1a8aebceaf60487",
     "scripts/harness-lint.mjs": "1fe389a703104e523f55cb244321e6bab1fef5aa1c55c1ea55203f9e8ba833d1",
     "scripts/harness-evidence.mjs": "7138a249c13935c1622f62d505f4848b5b138f1a65b54a71d275971e011bca8a",
     "pilot/README.md": "7b7aa6a9d8d8882c1da835e17feda53db1e0904bff7303dc2946dd7459b0754e",
-    "pilot/contract-team.md": "0dc45621a4561e2bbc622bfb4926a36365e2482442fe40cb19d6f7e8553d7797",
-    "pilot/contract.md": "4b85fe761a17d53a9f0c89613ed55efcb5971d0554cebb48543e40e3b390c7e6",
+    "pilot/contract-team.md": "0ad8ca50d5cbc14d9baedde3904ffdf4b76796e2887f12c16f34f929c654d80b",
+    "pilot/contract.md": "2b7916e054aa7a9d943e5548fad77d11d4b17b3b5784c53f678fe3ded334dfa3",
     "pilot/foundation.md": "324aeb355c3003c012c8759293120a9b9ea591d42c79564432bb973dc5164645",
     "pilot/run.example.json": "b5be1e07cc3e43908fbc9b8d24de56f05a39fcf79ca1ced60b57b6c4036c25e2",
     "pilot/summarize.mjs": "ac0447493cfc53a7165ab07746b472bb87c8f27db34bf093b0680a4e95a077da",
@@ -24,10 +24,15 @@
     "pilot/usage.mjs": "1b73bf24c75031a8dba4916445573e808330198fc40d7fa702dd0492cf1e91c3",
     ".githooks/.gitattributes": "e7db75b1b7e38b0c83204912e1469706958fa3af683d60188e508fc90f5b6599",
     ".githooks/pre-push": "f61ef21da75d7e116a367f0ce93eff729cc6b513e0fe61b11a5570005db02abe",
-    ".claude/hooks/harness-gate.mjs": "a9cfa0b4bc2dd6dfd9bf1b35a7a74187926215e404a3e53156958c0d76a6caa1",
-    ".claude/settings.json": "1f02d3e6fe8f703bf648db71852d4ea64583c33b35dc06f77d76e5afa0a80c20",
+    ".agents/hooks/harness-gate.mjs": "96b35388347c2f6ac3e42782da5e58a0090f68adce22119400682d16048acfc7",
+    ".claude/settings.json": "dc3493deb9925485cc43c0c2d4d51449e11b36ec11aab2aa8af9464adef8d728",
+    ".codex/hooks.json": "6dbf8d3e2068a594a9b0cc9b20cf5abf154c0eb8d9a4c787aba8cd2af758e2e3",
+    ".agents/hooks.json": "90a2a2447dad731d11b86fa195b0fe26a55c6e37cb82f3a1f329589d9ba5b501",
     ".claude/skills/close-task/SKILL.md": "6dcf103c8ad6f1a6822ec316107a77ea96e58e6a28496ae0da196aff93127ebb",
     ".claude/skills/plan-task/SKILL.md": "aabf1b035fa3cbff0b0869f5aa2ab54cf03f375d24f413c70c1a58c154178cf5",
-    ".claude/skills/propose-governance-change/SKILL.md": "f42ab2a73795d0236c88d2c75b7253e4f0e03ae0763eea8c94bf41d141778cc9"
+    ".claude/skills/propose-governance-change/SKILL.md": "f42ab2a73795d0236c88d2c75b7253e4f0e03ae0763eea8c94bf41d141778cc9",
+    ".agents/skills/close-task/SKILL.md": "6dcf103c8ad6f1a6822ec316107a77ea96e58e6a28496ae0da196aff93127ebb",
+    ".agents/skills/plan-task/SKILL.md": "aabf1b035fa3cbff0b0869f5aa2ab54cf03f375d24f413c70c1a58c154178cf5",
+    ".agents/skills/propose-governance-change/SKILL.md": "f42ab2a73795d0236c88d2c75b7253e4f0e03ae0763eea8c94bf41d141778cc9"
   }
 }

@@ -15,7 +15,7 @@ after(() => {
 export const js = (code) => [process.execPath, "-e", code];
 export const PASS = js("process.exit(0)");
 export const git = (root, ...args) => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args],
+  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
     { cwd: root, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 };

@@ -6,7 +6,7 @@
  * linter reads the lock wherever it finds one, so a stale lock fails here and a drifted copy fails
  * in the repository that installed it. Never copied into a target, like `harness-init.mjs`.
  */
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { ROOT, config, fileHash, isEntrypoint, DEFAULT_PATHS } from "./lib/harness.mjs";
 
@@ -23,7 +23,13 @@ export const VENDORED = [
   ["scripts/harness-evidence.mjs", "scripts/harness-evidence.mjs"],
   ["pilot", "pilot"],
   ["templates/githooks", ".githooks"],
-  ["templates/claude", ".claude"],
+  ["templates/agents/hooks", ".agents/hooks"],
+  ["templates/claude/settings.json", ".claude/settings.json"],
+  ["templates/codex", ".codex"],
+  ["templates/antigravity/hooks.json", ".agents/hooks.json"],
+  // One source, two places: Claude Code reads only the first, the other agents the second (D-043).
+  ["templates/skills", ".claude/skills"],
+  ["templates/skills", ".agents/skills"],
 ];
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -48,7 +54,7 @@ export function manifest(root = ROOT, target = DEFAULT_PATHS) {
   for (const [from, vendored] of VENDORED) {
     const to = installedPath(vendored, target);
     const source = join(root, from);
-    const paths = from.endsWith(".mjs") ? [source] : walk(source);
+    const paths = statSync(source).isFile() ? [source] : walk(source);
     for (const path of paths) {
       const inside = relative(source, path).split(sep).join("/");
       files[inside ? `${to}/${inside}` : to] = fileHash(path);

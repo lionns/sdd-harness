@@ -45,4 +45,4 @@ node scripts/harness-lint.mjs     # enforce budgets, record shape, and closure i
 ```
 
 `.githooks/pre-push` runs that linter before any push, for whichever agent is in the room. If
-`.claude/` is also installed, it runs when a turn ends too. Neither holds a rule of its own.
+an agent's own hook is also installed, it runs when a turn ends too. Neither holds a rule of its own.

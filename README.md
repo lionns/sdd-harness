@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.15.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.16.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -28,8 +28,9 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--project=<name>` | required |
 | `--profile=solo\|team` | In `standard`, `solo` is three roles with an inline trace; `team` has seven responsibilities and separate traces. In `lean`, agent count follows the task. Default `solo` |
 | `--workflow=standard\|lean` | `standard` is the current task flow. `lean` installs compact status and tasks, recorded checks, resource assessment, and risk-based human acceptance, without per-task journal or trace. Default `standard` |
-| `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none |
-| `--claude` | adds a Claude Code `Stop` hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
+| `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none. If the repository already has Git hooks they are left alone, and init prints the line to add to them |
+| `--claude` | adds a Claude Code turn-end hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
+| `--codex`, `--antigravity` | the same turn-end gate and skills for Codex and Antigravity. Codex asks you to trust the hook with `/hooks` first; that covers every project around the session that has a `.codex/hooks.json` |
 | `--adopt` | the repository already has code — see below |
 | `--force` | overwrite; nothing is overwritten without it |
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |
@@ -38,6 +39,18 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 You get `docs/sdd/`, blank specification templates in `docs/project/`, the three enforcement scripts,
 `harness.json`, and an `AGENTS.md` telling the agent to read `STATUS.md` first. Standard installs
 also get `JOURNAL.md`; lean installs get the `pilot/` guide. Both start lint-clean.
+
+What each agent was seen to do in real sessions on 2026-12-28 (T-034). It holds for these versions:
+
+| Agent | Rules and skills | Stopped by an invalid record at the end of a turn |
+|---|---|---|
+| Claude Code 2.1.358 | yes, from any directory | only when started at the project root, a limit of the vendor |
+| Codex 0.180.0 | yes, from any directory | yes, from any directory, in a trusted project with the hook trusted |
+| Antigravity 1.6.4 | yes, from any directory | yes, from any directory |
+| OpenCode 2.5.1 | yes, from any directory; needs `--claude`, `--codex`, or `--antigravity` for the skills | no such hook; `--hooks` refused its push |
+
+Where the turn-end check does not run, `--hooks` and CI still do. Claude Code before 2.1.277 does not read
+`AGENTS.md`; there, add a `CLAUDE.md` with the line `@AGENTS.md`.
 
 To test the four lean changes in a separate project, install with `--workflow=lean` and read
 [`pilot/README.md`](pilot/README.md). It gives a compact task contract, records executed checks,
@@ -57,8 +70,8 @@ work and pending decisions only.
 Use a new test directory for the lean install. Do not use `--force` to turn an existing 0.9
 installation into a pilot: that flag can overwrite project-owned files.
 
-`--hooks` sets `core.hooksPath` when the target is already a git repo, otherwise it prints the one
-command. That setting is per clone, so run `node scripts/harness-lint.mjs` in CI as the backstop.
+`--hooks` sets `core.hooksPath` when the target is already a git repo with no hooks of its own, otherwise
+it prints what to run or add. That setting is per clone, so run `node scripts/harness-lint.mjs` in CI as the backstop.
 
 ## First: settle the foundation
 
@@ -187,7 +200,7 @@ npm test                          # this repo's own suite
 
 ```
 harness.json          version, profile, foundation topics, declared checks, record budgets
-AGENTS.md             what the agent reads first; CLAUDE.md is a pointer to it
+AGENTS.md             what the agent reads first; no CLAUDE.md, which would hide it from Claude Code
 STATUS.md             generated — all work in standard; active work and pending decisions in lean
 JOURNAL.md            standard only — append-only, one line per closed task
 docs/sdd/             the harness: README (routing), HARNESS, ROLES, PROTOCOLS, TEMPLATES, VERSION
