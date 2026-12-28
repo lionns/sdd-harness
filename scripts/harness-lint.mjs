@@ -10,6 +10,7 @@ import {
   budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint, inRepository, outsideFences, stagedElsewhere, GitError,
   TASK_STATES, DECISION_STATES, PATH_NAME, CHECK_PHASES,
 } from "./lib/harness.mjs";
+import { closureProblems, declarationProblems } from "./lib/review.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
 
 const problems = [];
@@ -106,6 +107,7 @@ const askGit = (question) => {
 const checksDeclared = cfg.checks !== undefined;
 const checksWrong = checksDeclared ? checksProblems(cfg.checks) : [];
 for (const message of checksWrong) fail("harness.json", message);
+if (cfg.review !== undefined) for (const message of declarationProblems(cfg.review)) fail("harness.json", message);
 
 const decisionIds = new Set(decisions().map((d) => d.id));
 const journalIds = new Set(journal().map((e) => e.line.split("|")[1]?.trim()));
@@ -228,6 +230,9 @@ for (const task of tasks()) {
   if (task.meta.harness && versions.length && !versions.includes(task.meta.harness)) {
     fail(where, `harness "${task.meta.harness}" is not a version in ${changelog} (${versions.join(", ")})`);
   }
+
+  const reviewed = since(task.meta.harness, 17) && task.meta.review;
+  if (reviewed && reviewed !== "independent") fail(where, `review "${reviewed}" is not independent, the only kind there is (D-047)`);
 
   const newLean = task.meta.workflow === "lean" && currentLeanRules(task.meta.harness);
   const scope = (section(task.text, "Scope") ?? []).join("\n");
@@ -407,6 +412,19 @@ for (const task of tasks()) {
             }
           }
         }
+      }
+    }
+    if (since(task.meta.harness, 17)) {
+      let runs = [];
+      try {
+        runs = JSON.parse(readFileSync(evidencePath, "utf8"));
+      } catch { /* No evidence, or none that can be read, is no review. */ }
+      if (!Array.isArray(runs)) runs = [];
+      // A review that was run is answered even if the task has since stopped asking for one, and with
+      // or without declared `checks`, which are another rule.
+      if (reviewed === "independent" || runs.some((item) => item?.phase === "review" && item.exitCode === 0)) {
+        if (isNewClosure) currentCode ??= askGit(() => fingerprint());
+        for (const message of closureProblems(task.meta.id, task.text, runs, isNewClosure ? currentCode : undefined)) fail(where, message);
       }
     }
   }

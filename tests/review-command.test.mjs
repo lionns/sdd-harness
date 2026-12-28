@@ -1,0 +1,217 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { lint } from "./helpers/fixture.mjs";
+import { project, at, evidence, ok, commit, configure, git, setTask, PASS } from "./helpers/closure.mjs";
+
+import { CLEAN, HIGH, SECOND, V, asks, byClaude, close, records, refused, review, reviewer, says, started, stub } from "./helpers/review.mjs";
+
+// An independent review by another vendor's model (D-047), with stub reviewers.
+test("a project that declares no reviewers closes tasks as before, and has nothing to run", () => {
+  const root = started(null, at("doing", V));
+  ok(evidence(root, "task-specific", "--", ...PASS));
+  ok(evidence(root, "final"));
+  setTask(root, at("done", V));
+  assert.equal(lint(root).code, 0, lint(root).stderr);
+  const result = byClaude(root);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /declares no reviewers/);
+});
+
+test("a clean review lets the task close, and is sent what it needs", () => {
+  const root = started();
+  writeFileSync(join(root, "new file.js"), "three\n");
+  const result = byClaude(root);
+  assert.equal(result.status, 0, result.stderr);
+  const prompt = readFileSync(join(root, ".git/prompt"), "utf8");
+  for (const part of [/MARKER-PROTOCOL/, /Do the thing\./, /^\+two$/m, /new file\.js/, /R1-1/, /Verdict:/]) assert.match(prompt, part);
+  assert.match(readFileSync(join(root, "docs/reviews/T-001-1.md"), "utf8"), /Nothing wrong found/);
+  const entry = records(root).at(-1);
+  assert.deepEqual([entry.phase, entry.reviewer, entry.author, entry.round, entry.exitCode], ["review", "codex", "claude", 1, 0]);
+  assert.equal(close(root).code, 0, lint(root).stderr);
+});
+
+test("the reviewer is never the author", () => {
+  const root = started();
+  const only = review(root, "--author=codex");
+  assert.equal(only.status, 2);
+  assert.match(only.stderr, /no reviewer other than codex/);
+  assert.equal(review(root, "--author=claude", "--reviewer=claude").status, 2);
+  assert.equal(review(root).status, 2, "the author has to be named");
+  configure(root, (cfg) => { cfg.review.reviewers = { codex: stub("process.exit(9)"), claude: says(root, CLEAN) }; });
+  commit(root, "two reviewers");
+  appendFileSync(join(root, "app.js"), "three\n");
+  const other = review(root, "--author=codex");
+  assert.equal(other.status, 0, other.stderr);
+  assert.equal(records(root).at(-1).reviewer, "claude");
+
+  // Nor in a record written by hand.
+  const path = join(root, "docs/evidence/T-001.json");
+  writeFileSync(path, JSON.stringify(records(root).map((item) => (item.phase === "review" ? { ...item, reviewer: item.author } : item))));
+  refused(close(root), /reviewed by its author/);
+});
+
+test("a run that fails, stalls, says nothing readable, or changes a file closes nothing", () => {
+  const write = (file) => (root) => stub(`require("fs").appendFileSync(${JSON.stringify(join(root, file))},"x\\n");process.stdout.write(${JSON.stringify(CLEAN)})`);
+  const cases = [
+    [() => stub("console.error('no quota');process.exit(3)"), /no quota/],
+    [() => stub("setInterval(()=>{},1000)"), /did not finish/, "--minutes=0.02"],
+    [() => ["harness-no-such-command"], /harness-no-such-command/],
+    [(root) => says(root, "Looks good to me!\n"), /Verdict/],
+    [(root) => says(root, HIGH.replace("2 findings", "3 findings")), /3 .*2/],
+    [(root) => says(root, HIGH.replace("· high ·", "· awful ·")), /R1-1/],
+    [(root) => says(root, HIGH.replace("R1-2", "R1-1")), /R1-1/],
+    [write("app.js"), /changed/],
+    [write("new.js"), /changed/],
+    [write("docs/tasks/T-001-a.md"), /changed/],
+    [write("STATUS.md"), /changed/],
+  ];
+  for (const [command, why, ...args] of cases) {
+    const root = started(null);
+    reviewer(root, command(root));
+    commit(root, "reviewer");
+    appendFileSync(join(root, "app.js"), "three\n");
+    const result = byClaude(root, ...args);
+    assert.equal(result.status, 1, `${why}: ${result.stderr}`);
+    assert.match(result.stderr, why);
+    const entry = records(root).at(-1);
+    assert.deepEqual([entry.phase, entry.exitCode], ["review", 1]);
+    assert.equal(existsSync(join(root, "docs/reviews/T-001-1.md")), false);
+    refused(close(root), /needs a passing independent review/);
+  }
+});
+
+test("an answer that cannot be read is kept, since it was paid for", () => {
+  const root = started("Looks good to me!\n");
+  assert.equal(byClaude(root).status, 1);
+  assert.match(readFileSync(join(root, "docs/reviews/T-001-unreadable.md"), "utf8"), /Looks good to me/);
+});
+
+test("a task that asks for a review does not close without one", () => {
+  refused(close(started()), /T-001-a\.md[\s\S]*needs a passing independent review[\s\S]*harness-review/);
+  const root = started();
+  setTask(root, asks("doing").replace("review: independent", "review: maybe"));
+  refused(lint(root), /review "maybe" is not independent/);
+});
+
+test("every finding has one answer, and a rejection has its reason", () => {
+  const root = started(HIGH.replace("· high ·", "· medium ·"));
+  assert.equal(byClaude(root).status, 0);
+  refused(close(root, "- R1-1 · fixed · app.js"), /R1-2 has no answer/);
+  for (const [answers, why] of [
+    ["- R1-1 · fixed\n- R1-2 · rejected", /R1-2 is rejected without a reason/],
+    ["- R1-1 · fixed\n- R1-2 · rejected · pending", /R1-2 is rejected without a reason/],
+    ["- R1-1 · fixed\n- R1-1 · rejected · no\n- R1-2 · fixed", /R1-1 is answered 2 times/],
+    ["- R1-1 · fixed\n- R1-2 · rejected · <reason>", /R1-2 is rejected without a reason/],
+    ["```\n- R1-1 · fixed\n- R1-2 · fixed\n```", /R1-1 has no answer/],
+    ["- R1-1 · fixed\n- R1-2 · fixed\n- R1-9 · fixed", /R1-9/],
+  ]) {
+    setTask(root, asks("done", answers));
+    refused(lint(root), why);
+  }
+  setTask(root, asks("done", "- R1-1 · fixed · app.js\n- R1-2 · rejected · the spelling is the API's"));
+  assert.equal(lint(root).code, 0, lint(root).stderr);
+  for (const reason of ["意図した動作", "útil así"]) {
+    setTask(root, asks("done", `- **R1-1** · Fixed\n- R1-2 — rejected: ${reason}`));
+    assert.equal(lint(root).code, 0, lint(root).stderr);
+  }
+});
+
+test("a critical or high finding needs a second round after the fixes, and there is never a third", () => {
+  const root = started(HIGH);
+  assert.equal(byClaude(root).status, 0);
+  const answers = "- R1-1 · fixed · keeps the data\n- R1-2 · rejected · intended";
+  refused(close(root, answers), /critical or high[\s\S]*second round/);
+
+  setTask(root, asks("doing", answers));
+  reviewer(root, says(root, SECOND));
+  appendFileSync(join(root, "app.js"), "fixed\n");
+  const later = byClaude(root);
+  assert.equal(later.status, 0, later.stderr);
+  const prompt = readFileSync(join(root, ".git/prompt"), "utf8");
+  for (const part of [/loses data/, /keeps the data/, /R2-1/, /^\+two$/m]) assert.match(prompt, part);
+  // The command refuses a second round without a change, so a record of one is made by hand.
+  const path = join(root, "docs/evidence/T-001.json");
+  const kept = readFileSync(path, "utf8");
+  const [first] = records(root).filter((item) => item.phase === "review");
+  writeFileSync(path, JSON.stringify(records(root).map((item) => (item.round === 2 ? { ...item, change: first.change } : item))));
+  refused(close(root, answers), /R1-1 is marked fixed, but the second round read the same code/);
+  writeFileSync(path, kept);
+  setTask(root, asks("doing", answers));
+  assert.equal(close(root, answers).code, 0, lint(root).stderr);
+
+  setTask(root, asks("doing", answers));
+  const third = byClaude(root);
+  assert.equal(third.status, 2);
+  assert.match(third.stderr, /two rounds/);
+});
+
+test("code written after a review that asked for no change was not reviewed", () => {
+  const root = started();
+  assert.equal(byClaude(root).status, 0);
+  appendFileSync(join(root, "app.js"), "unseen\n");
+  refused(close(root), /changed after the last review/);
+});
+
+test("a stored review cannot be edited or lost, nor the task stop asking", () => {
+  const root = started(HIGH.replace("· high ·", "· medium ·"));
+  assert.equal(byClaude(root).status, 0);
+  const path = join(root, "docs/reviews/T-001-1.md");
+  const text = readFileSync(path, "utf8");
+  writeFileSync(path, text.replace(/### R1-2[\s\S]*?\n\n/, "").replace("2 findings", "1 findings"));
+  refused(close(root, "- R1-1 · fixed"), /T-001-1\.md is not the review that was recorded/);
+  writeFileSync(path, text.replaceAll("\n", "\r\n"));
+  setTask(root, asks("done", "- R1-1 · fixed\n- R1-2 · fixed"));
+  assert.equal(lint(root).code, 0, "a CRLF checkout is the same review");
+  setTask(root, at("done", V));
+  refused(lint(root), /R1-1 has no answer/);
+});
+
+test("the range reviewed covers committed work, and an empty one is refused", () => {
+  const root = started();
+  commit(root, "work");
+  const nothing = byClaude(root);
+  assert.equal(nothing.status, 2);
+  assert.match(nothing.stderr, /--base/);
+  assert.equal(byClaude(root, "--base=nowhere").status, 2);
+  assert.equal(byClaude(root, "--base=--output=x").status, 2);
+  assert.equal(existsSync(join(root, "x")), false);
+  assert.equal(byClaude(root, "--base=HEAD~1").status, 0);
+  assert.match(readFileSync(join(root, ".git/prompt"), "utf8"), /^\+two$/m);
+});
+
+test("records do not go to the reviewer as code, and a large change goes as a list", () => {
+  const root = started();
+  writeFileSync(join(root, "docs/evidence/T-009.json"), "[\"SECRET-RECORD\"]\n");
+  writeFileSync(join(root, "big.txt"), "y\n".repeat(400_000));
+  git(root, "add", "big.txt");
+  assert.equal(byClaude(root).status, 0);
+  const prompt = readFileSync(join(root, ".git/prompt"), "utf8");
+  assert.doesNotMatch(prompt, /T-009/);
+  assert.match(prompt, /big\.txt/);
+  assert.match(prompt, /too large/);
+  assert.ok(prompt.length < 300_000);
+});
+
+test("invalid records stop the review before anything is sent", () => {
+  const root = started();
+  appendFileSync(join(root, "JOURNAL.md"), "not a journal line\n");
+  const result = byClaude(root);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /records are not valid/);
+  assert.equal(existsSync(join(root, ".git/prompt")), false);
+});
+
+test("a wrong declaration is reported in words", () => {
+  for (const [value, why] of [[[], /review must be an object/], [{ reviewers: {} }, /names no reviewer/], [{ reviewers: { codex: "codex exec" } }, /list of strings/],
+    [{ reviewers: { "Co dex": ["x"] } }, /Co dex/], [{ reviewers: { codex: ["x"] }, always: true }, /review\.always/]]) {
+    const root = project({ config: { harness: V, review: value } });
+    refused(lint(root), why);
+  }
+});
+
+test("tasks closed under earlier versions are left as they were", () => {
+  const root = project({ config: { harness: V }, open: at("done", "0.16.0").replace("goal:", "review: maybe\ngoal:") });
+  assert.equal(lint(root).code, 0, lint(root).stderr);
+});

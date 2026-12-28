@@ -9,9 +9,8 @@
  * held to live in a governed file, not in the hands of whoever is trying to close it.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT, config, docsPath, checksProblems, fingerprint, GitError, CHECK_PHASES } from "./lib/harness.mjs";
+import { ROOT, config, checksProblems, fingerprint, GitError, CHECK_PHASES } from "./lib/harness.mjs";
+import { appendEvidence, evidenceName, readEvidence } from "./lib/evidence.mjs";
 
 const stop = (message) => {
   console.error(message);
@@ -40,18 +39,14 @@ if (declared) {
   stop(usage);
 }
 
-const record = docsPath(`evidence/${taskId}.json`);
-const path = join(ROOT, record);
-const recorded = () => {
+const orStop = (action) => {
   try {
-    const records = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
-    if (!Array.isArray(records)) throw new Error("expected an array");
-    return records;
+    return action();
   } catch (error) {
-    return stop(`harness-evidence: cannot append to ${path}: ${error.message}`);
+    return stop(`harness-evidence: ${error.message}`);
   }
 };
-recorded(); // Before running anything: a result with nowhere to go should not cost a test suite.
+orStop(() => readEvidence(taskId)); // Before running anything: a result with nowhere to go should not cost a test suite.
 
 // One timestamp per invocation: entries that share it are one run, and a run passes as a whole.
 const at = new Date().toISOString();
@@ -86,27 +81,6 @@ for (const [command, ...args] of declared ? cfg.checks[phase] : [given]) {
 // code and cannot support a closure (D-041). Running it again, with nothing left to change, can.
 if (changed) console.error("harness-evidence: the checks changed files while running, so this run cannot close a task; run it again");
 const seen = changed ? { changed } : code ? { code } : {};
-mkdirSync(join(ROOT, docsPath("evidence")), { recursive: true });
-
-// Two recorders may finish together, and the later write must not erase the other's failure. The lock
-// is held only to read, append, and replace, so one older than that was left by a killed process.
-const lock = `${path}.lock`;
-const giveUp = Date.now() + 15_000;
-for (;;) {
-  try {
-    writeFileSync(lock, String(process.pid), { flag: "wx" });
-    break;
-  } catch (error) {
-    if (error.code !== "EEXIST" && error.code !== "EPERM") stop(`harness-evidence: cannot write ${record}: ${error.message}`);
-    if (Date.now() > giveUp) stop(`harness-evidence: ${record}.lock is in the way; delete it if no other check is running`);
-    const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
-    if (age > 10_000) rmSync(lock, { force: true });
-    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-  }
-}
-process.on("exit", () => rmSync(lock, { force: true }));
-const records = [...recorded(), ...run.map((entry) => ({ ...entry, ...(declared ? { declared } : {}), ...seen }))];
-writeFileSync(`${path}.tmp`, `${JSON.stringify(records, null, 2)}\n`);
-renameSync(`${path}.tmp`, path);
-console.log(`harness-evidence: recorded in ${record}`);
+orStop(() => appendEvidence(taskId, run.map((entry) => ({ ...entry, ...(declared ? { declared } : {}), ...seen }))));
+console.log(`harness-evidence: recorded in ${evidenceName(taskId)}`);
 process.exit(failed);

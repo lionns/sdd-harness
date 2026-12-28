@@ -5,7 +5,7 @@
  *   node scripts/harness-init.mjs <target> --project=<name> [--profile=solo|team] [--force]
  *     [--docs-dir=<name>] [--scripts-dir=<name>]
  *
- * Copies the harness documents, the specification templates, and the three enforcement scripts, then
+ * Copies the harness documents, the specification templates, and the scripts a project runs, then
  * generates STATUS.md so the result is lint-clean on arrival. Never overwrites without --force, and
  * never copies itself: this script is useless inside an installed project.
  */
@@ -16,7 +16,7 @@ import { ROOT, config, FOUNDATION_TOPICS, DEFAULT_PATHS, PATH_NAME, outsideFence
 import { manifest } from "./harness-manifest.mjs";
 
 const PROFILES = ["solo", "team"];
-const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs"];
+const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs", "harness-review.mjs"];
 const WORKFLOWS = ["standard", "lean"];
 /** Each agent's own configuration, as `[source, installed]`, beside the shared gate (D-042). */
 const AGENTS = {

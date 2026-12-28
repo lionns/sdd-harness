@@ -2,7 +2,7 @@
 
 # Status — sdd-harness
 
-Harness `0.16.0` · profile `solo`
+Harness `0.17.0` · profile `solo`
 
 ## Tasks
 
@@ -47,6 +47,8 @@ Harness `0.16.0` · profile `solo`
 | [T-037](docs/tasks/T-037-ci-on-three-platforms.md) | `done` | Run this repository's checks on every platform an adopter may use, and fix what fails there. |
 | [T-038](docs/tasks/T-038-independent-review-0-16.md) | `done` | Reproduce what Codex reported on pull request 6 and fix what is confirmed before 0.16.0 is merged. |
 | [T-039](docs/tasks/T-039-second-review-0-16.md) | `done` | Reproduce what the second Codex review reported about the T-038 fixes and close what is confirmed. |
+| [T-040](docs/tasks/T-040-harness-review.md) | `done` | Give a task one command that has another vendor's model review it read-only, and keep the task open until every finding is answered. |
+| [T-041](docs/tasks/T-041-prove-reviews-live.md) | `done` | See Claude Code, Codex, and Antigravity each find a planted defect through harness-review without touching the tree, before README lists its command. |
 
 ## Next
 
@@ -58,10 +60,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
+- 2026-12-28 | T-041 | done | Codex, Claude Code, and Antigravity watched reviewing read-only; commands in README | 4 files | tests 285/286, 1 skipped, lint clean; live reviews on macOS | D-047
+- 2026-12-28 | T-040 | done | harness-review: another vendor's model reviews read-only, and closure answers every finding; 0.17.0 | 38 files | tests 285/286, 1 skipped, lint clean; reviewed by Codex in two rounds, 18 findings fixed | D-047
 - 2026-12-28 | T-039 | done | second 0.16.0 review: Codex approval boundary, links out of the project, own pre-push kept, unreadable input named | 11 files | tests 253/254, 1 skipped, lint clean; 4 live sessions | none
 - 2026-12-28 | T-038 | done | findings of the independent 0.16.0 review: gate choice of project and deadlines, installer checks, git hooks kept | 12 files | tests 243/244, 1 skipped, lint clean; 8 live sessions | none
 - 2026-12-28 | T-034 | done | gate, rules, and skills watched in real sessions of four agents; no CLAUDE.md shipped | 14 files | tests 232/233, 1 skipped, lint clean; 25 live sessions | D-046
-- 2026-12-28 | T-033 | done | CLAUDE.md imports the rules; skills shared from one source | 20 files | tests 232/233, 1 skipped, lint clean | D-043
-- 2026-12-28 | T-032 | done | one turn-end gate for Claude Code, Codex, and Antigravity; 0.16.0 | 25 files | tests 229/230, 1 skipped, lint clean | D-042
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

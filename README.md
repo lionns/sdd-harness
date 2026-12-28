@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.16.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.17.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -36,7 +36,7 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |
 | `--scripts-dir` | names the scripts directory the same way. Init refuses a name that differs from an existing directory only in letter case |
 
-You get `docs/sdd/`, blank specification templates in `docs/project/`, the three enforcement scripts,
+You get `docs/sdd/`, blank specification templates in `docs/project/`, the scripts that enforce the rules,
 `harness.json`, and an `AGENTS.md` telling the agent to read `STATUS.md` first. Standard installs
 also get `JOURNAL.md`; lean installs get the `pilot/` guide. Both start lint-clean.
 
@@ -127,6 +127,41 @@ This catches shortcuts and mistakes, not someone set on getting around it. It do
 
 Run the same commands in CI to cover them.
 
+## Another model's review
+
+Optional, and off until you declare who reviews. A review **sends your code to that vendor and spends
+that account's quota**, so the harness runs only what `harness.json` names:
+
+```json
+"review": { "reviewers": { "codex": ["codex", "exec", "--sandbox", "read-only", "-c", "approval_policy=\"never\"", "--ephemeral", "-"] } }
+```
+
+Each entry is a vendor's name and a read-only command that takes the prompt on stdin and prints the
+answer. These found a planted defect, and created no file when told to, on 2026-12-28 (T-041, macOS):
+
+| Vendor | Command |
+|---|---|
+| Codex 0.180.0 | the one above. Without `approval_policy="never"`, a user setting that approves requests by itself let it write |
+| Claude Code 2.1.358 | `["claude", "-p", "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--no-session-persistence"]`. Without its last but one option it keeps your connectors to other services |
+| Antigravity 1.6.4 | `["agy", "--mode", "plan", "--sandbox", "--output-format", "text"]`, without `-p`, which takes the prompt as its value |
+
+Mark a task `review: independent`, then:
+
+```sh
+node scripts/harness-review.mjs T-004 --author=claude   # --base=<commit> when the work is committed
+```
+
+It picks a reviewer other than the author and keeps the answer in `docs/reviews/`. The task closes once
+every finding is answered as `fixed`, or `rejected` with a reason. A critical or high finding calls for
+a second round after the fixes, and there is never a third.
+
+A review does not count if a file changed while it ran, so leave the project alone meanwhile. Ignored
+directories such as `node_modules` are not looked into, nor is anything outside the project.
+
+It cannot tell who really wrote the change, whether a finding you call fixed is, or whether fixes made
+after the last round are right. An agent can also leave `review: independent` out, so look for it when
+you accept a plan.
+
 ## The loop
 
 Once the foundation exists, every task follows these gates.
@@ -192,6 +227,7 @@ npm run check                     # tests, regenerate, lint — in that order
 node scripts/harness-status.mjs   # regenerate STATUS.md and the decision index
 node scripts/harness-lint.mjs     # enforce; exit 1 on any violation
 node scripts/harness-evidence.mjs # run a task's checks and record the result
+node scripts/harness-review.mjs   # have another vendor's model review a task
 npm run init -- <dir> --project=x # install into another repository
 npm test                          # this repo's own suite
 ```

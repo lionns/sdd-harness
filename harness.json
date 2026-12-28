@@ -1,5 +1,5 @@
 {
-  "harness": "0.16.0",
+  "harness": "0.17.0",
   "profile": "solo",
   "workflow": "standard",
   "project": "sdd-harness",
@@ -17,6 +17,11 @@
     "final": [
       ["node", "--run", "check"]
     ]
+  },
+  "review": {
+    "reviewers": {
+      "codex": ["codex", "exec", "--sandbox", "read-only", "-c", "approval_policy=\"never\"", "--ephemeral", "-"]
+    }
   },
   "budgets": {
     "taskPlanLines": 120,

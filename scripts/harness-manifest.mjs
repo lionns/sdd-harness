@@ -21,6 +21,7 @@ export const VENDORED = [
   ["scripts/harness-status.mjs", "scripts/harness-status.mjs"],
   ["scripts/harness-lint.mjs", "scripts/harness-lint.mjs"],
   ["scripts/harness-evidence.mjs", "scripts/harness-evidence.mjs"],
+  ["scripts/harness-review.mjs", "scripts/harness-review.mjs"],
   ["pilot", "pilot"],
   ["templates/githooks", ".githooks"],
   ["templates/agents/hooks", ".agents/hooks"],

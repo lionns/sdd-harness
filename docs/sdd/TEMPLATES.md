@@ -25,6 +25,7 @@ role: Implementer
 goal: One or two concrete sentences describing the desired outcome.
 decisions: []
 implements: [FR-1, US-2]   # optional; ids from docs/project/*.json, linted for existence
+review: independent        # optional; another vendor's model reviews it (PROTOCOLS.md § Review)
 ---
 
 ## Sources

@@ -15,6 +15,9 @@ and after, and use the human gate only for product or consequential tasks. Earli
 per-task human acceptance. Then mark criteria and status done, regenerate STATUS, and run lint.
 No JOURNAL or trace is required in lean.
 
+With `review: independent`, first run `node scripts/harness-review.mjs <task> --author=<your vendor>`
+and answer every finding, in either workflow (`PROTOCOLS.md` § Independent review).
+
 For `workflow: standard`:
 
 1. Before setting `done`, run `node scripts/harness-evidence.mjs <task> task-specific -- <command>`,
