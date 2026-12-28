@@ -45,3 +45,8 @@ rather than editing. Template in `../sdd/TEMPLATES.md`.
 | [D-036](D-036-risk-based-product-acceptance.md) | 2026-09-26 | Put human attention on product outcomes and consequential choices | `accepted` | none |
 | [D-037](D-037-passive-task-usage.md) | 2026-09-29 | Measure agent usage locally before further optimization | `accepted` | none |
 | [D-038](D-038-configurable-harness-paths.md) | 2026-09-30 | Adopters may name the docs and scripts directories | `accepted` | none |
+| [D-039](D-039-closure-needs-criteria-and-unique-ids.md) | 2026-12-28 | A closed task has criteria, and its id is its own | `accepted` | none |
+| [D-040](D-040-harness-runs-the-declared-checks.md) | 2026-12-28 | The harness runs the checks a project declares | `accepted` | partially D-034 |
+| [D-041](D-041-evidence-names-the-code-it-checked.md) | 2026-12-28 | Evidence names the code it checked | `accepted` | none |
+| [D-042](D-042-one-gate-many-agents.md) | 2026-12-28 | One turn-end gate, one thin adapter per agent | `accepted` | partially D-017 |
+| [D-043](D-043-shared-instructions-one-source.md) | 2026-12-28 | Instructions and skills have one source for every agent | `accepted` | partially D-016 |
