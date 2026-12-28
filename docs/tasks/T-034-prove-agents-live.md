@@ -1,9 +1,9 @@
 ---
 id: T-034
 title: Prove the gate in real sessions and release 0.16.0
-status: ready
+status: doing
 profile: solo
-harness: 0.14.0
+harness: 0.16.0
 role: Implementer
 goal: Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0.
 decisions: [D-042, D-043]
@@ -51,3 +51,18 @@ implements: [FR-23, FR-24]
 
 - Live sessions spend the owner's quota. Ask before running them.
 - A pass holds for the versions tested only; the README states them.
+
+## Trace
+
+- 2026-12-28 — 17 live headless sessions in disposable repositories; the broken journal line was never
+  mentioned in the prompt, and a codeword only in `AGENTS.md` showed whether the rules had loaded
+  - Codex 0.180.0: rules, skills, gate, and release after the fix, all seen; gate also from `src/`.
+    Needs a trusted project and a trusted hook; both were granted per run, with nothing saved
+  - Antigravity 1.6.4: the same, all seen; gate also from `src/`
+  - Claude Code 2.1.358 from the root: the same, all seen
+  - Claude Code from `src/`: skills only. No gate, and `@AGENTS.md` was not expanded. Without a
+    `CLAUDE.md` the rules did load, from the root and from `src/`
+  - OpenCode 2.5.1: rules and skills, each listed once, from the root and `src/`; it committed an
+    invalid record and the pre-push hook refused its push
+  - discarded: the first Claude runs, because it ignores a `CLAUDE.md` inside a session scratchpad
+  - blockers: D-046 is proposed and needs the owner's approval before README and release

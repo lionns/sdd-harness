@@ -52,3 +52,4 @@ rather than editing. Template in `../sdd/TEMPLATES.md`.
 | [D-043](D-043-shared-instructions-one-source.md) | 2026-12-28 | Instructions and skills have one source for every agent | `accepted` | partially D-016 |
 | [D-044](D-044-close-under-the-current-version.md) | 2026-12-28 | A task closes under the project's current version | `accepted` | none |
 | [D-045](D-045-staged-code-is-the-checked-code.md) | 2026-12-28 | The code staged with a closure is the code that was checked | `accepted` | none |
+| [D-046](D-046-claude-reads-agents-md-directly.md) | 2026-12-28 | Claude Code reads AGENTS.md directly; installs ship no CLAUDE.md | `proposed` | partially D-043 |

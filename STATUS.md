@@ -9,7 +9,7 @@ Harness `0.16.0` · profile `solo`
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
-| [T-034](docs/tasks/T-034-prove-agents-live.md) | `ready` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
+| [T-034](docs/tasks/T-034-prove-agents-live.md) | `doing` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -48,11 +48,11 @@ Harness `0.16.0` · profile `solo`
 
 ## Next
 
-**T-024** (`ready`) — Compare lean and standard on comparable work in adopting projects before proposing a default change.
+**T-034** (`doing`) — Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0.
 
 ## Open decisions
 
-None. All decisions are accepted or superseded.
+- D-046 — Claude Code reads AGENTS.md directly; installs ship no CLAUDE.md — `proposed`, needs human approval
 
 ## Journal — last 5
 

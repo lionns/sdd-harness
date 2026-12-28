@@ -1,0 +1,15 @@
+[
+  {
+    "at": "2026-12-28T17:37:33.259Z",
+    "phase": "baseline",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "70e854b504f8dd098e44a177c5703c79d7709629309cc67c79413648cfb9ddb9"
+  }
+]
