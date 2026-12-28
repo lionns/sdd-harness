@@ -34,3 +34,4 @@
 2026-12-28 | T-029 | done | closure needs a checked criterion; an id belongs to one file | 5 files | tests 150/150, lint clean | D-039
 2026-12-28 | T-030 | done | the harness runs the declared checks; closure needs their recorded success | 27 files | tests 165/165, lint clean | D-040,D-044
 2026-12-28 | T-031 | done | evidence names the code it checked; 0.15.0 ready to release | 18 files | tests 178/178, lint clean | D-041
+2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -

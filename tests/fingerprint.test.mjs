@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeRepo, cleanup, lint, status, task } from "./helpers/fixture.mjs";
-import { fingerprint } from "../scripts/lib/harness.mjs";
+import { closedAtHead, fingerprint } from "../scripts/lib/harness.mjs";
 
 const extra = [];
 after(() => { cleanup(); for (const dir of extra) rmSync(dir, { recursive: true, force: true }); });
@@ -139,7 +139,7 @@ test("without git, or before the first commit, there is a notice and no crash", 
   }
 });
 
-test("a space, a symlink to the repository, or a parent repository gives the same fingerprint", () => {
+test("a space or a symlink in the path gives the same fingerprint, at the top of a repository or below it", () => {
   const root = project();
   const base = realpathSync(mkdtempSync(join(tmpdir(), "harness finger ")));
   extra.push(base);
@@ -156,7 +156,11 @@ test("a space, a symlink to the repository, or a parent repository gives the sam
   git(mono, "init", "-q");
   writeFileSync(join(mono, "sibling.js"), "x\n");
   commit(mono, "start");
-  assert.equal(fingerprint(join(mono, "packages/app")), fingerprint(root), "a sibling package is not this project's code");
+  const below = join(base, "below");
+  symlinkSync(join(mono, "packages/app"), below, "dir");
+  assert.ok(fingerprint(below));
+  assert.equal(fingerprint(below), fingerprint(join(mono, "packages/app")));
+  assert.ok(closedAtHead(below), "a link outside the repository must not look like having none");
 });
 
 test("odd names, links, and nested repositories are read, not skipped or crashed on", { skip: process.platform === "win32" }, () => {
@@ -216,12 +220,12 @@ test("inherited git variables do not point the fingerprint at another repository
   }
 });
 
-test("a file that cannot be read yields no fingerprint rather than a partial one",
+test("a file that cannot be read is an error that names it, not a partial fingerprint",
   { skip: process.platform === "win32" || process.getuid?.() === 0 }, () => {
     const root = project();
     chmodSync(join(root, "app.js"), 0o000);
     try {
-      assert.equal(fingerprint(root), null);
+      assert.throws(() => fingerprint(root), /git could not.*app\.js/);
     } finally {
       chmodSync(join(root, "app.js"), 0o644);
     }

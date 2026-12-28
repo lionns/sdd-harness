@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, config, docsPath, checksProblems, fingerprint, CHECK_PHASES } from "./lib/harness.mjs";
+import { ROOT, config, docsPath, checksProblems, fingerprint, GitError, CHECK_PHASES } from "./lib/harness.mjs";
 
 const stop = (message) => {
   console.error(message);
@@ -52,7 +52,15 @@ try {
 
 // One timestamp per invocation: entries that share it are one run, and a run passes as a whole.
 const at = new Date().toISOString();
-const before = fingerprint();
+const codeNow = () => {
+  try {
+    return fingerprint();
+  } catch (error) {
+    if (!(error instanceof GitError) && !error.code) throw error;
+    return stop(`harness-evidence: cannot name the code being checked, so nothing was recorded: ${error.message}`);
+  }
+};
+const before = codeNow();
 const run = [];
 let failed = 0;
 for (const [command, ...args] of declared ? cfg.checks[phase] : [given]) {
@@ -66,11 +74,13 @@ for (const [command, ...args] of declared ? cfg.checks[phase] : [given]) {
   if (exitCode !== 0 && outputTail) console.error(outputTail);
   if (result.error) console.error(`harness-evidence: ${result.error.message}`);
 }
-// The code the run left behind is the code a closure is compared with (D-041). A check that rewrites
-// files tested something else first, which is worth saying; running it again settles it.
-const code = fingerprint();
-if (code !== before) console.error("harness-evidence: the checks changed files while running; run them again so the evidence covers the result");
-records.push(...run.map((entry) => (code ? { ...entry, code } : entry)));
+// A check that rewrites files tested something other than what it left behind, so its run names no
+// code and cannot support a closure (D-041). Running it again, with nothing left to change, can.
+const code = codeNow();
+const changed = code !== before;
+if (changed) console.error("harness-evidence: the checks changed files while running, so this run cannot close a task; run it again");
+const seen = changed ? { changed } : code ? { code } : {};
+records.push(...run.map((entry) => ({ ...entry, ...(declared ? { declared } : {}), ...seen })));
 mkdirSync(join(ROOT, docsPath("evidence")), { recursive: true });
 writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`);
 console.log(`harness-evidence: recorded in ${record}`);

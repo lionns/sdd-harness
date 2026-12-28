@@ -19,7 +19,8 @@ If `harness.json` declares `workflow: lean`, use `pilot/contract.md` (or
 - Specifications in `docs/project/` are the authority for scope and behavior. Do not invent
   requirements inside an implementation task.
 - No new implementation on a red baseline. Run `node scripts/harness-evidence.mjs <task> baseline`
-  first; if it fails, the task is `blocked`, not started.
+  first; if it fails, the task is `blocked`, not started. If `harness.json` declares no `checks`,
+  propose this project's commands before anything else.
 - A change is done only when that script's `task-specific` and `final` runs are green. It runs the
   commands `harness.json` declares under `checks`. Never report `done` while a check fails.
 - Keep changes inside the task's scope. No opportunistic refactors.

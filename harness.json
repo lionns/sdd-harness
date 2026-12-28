@@ -12,10 +12,10 @@
   ],
   "checks": {
     "baseline": [
-      ["npm", "run", "check"]
+      ["node", "--run", "check"]
     ],
     "final": [
-      ["npm", "run", "check"]
+      ["node", "--run", "check"]
     ]
   },
   "budgets": {

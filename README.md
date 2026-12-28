@@ -92,10 +92,13 @@ A task closes on what its checks did, not on what its record says they did. Name
 
 ```json
 "checks": {
-  "baseline": [["npm", "test"]],
-  "final": [["npm", "test"], ["npm", "run", "test:integration"]]
+  "baseline": [["node", "--run", "test"]],
+  "final": [["node", "--run", "test"], ["node", "--run", "test:integration"]]
 }
 ```
+
+Commands start without a shell. `node --run <script>` runs a `package.json` script on every platform;
+on Windows `npm` is a `.cmd` file that cannot be started this way.
 
 A new install declares both lists empty, and an empty list blocks closing a task. `--adopt` and
 projects from before 0.15 declare none, which keeps the earlier rules and prints a notice until you
@@ -150,7 +153,8 @@ implements: [FR-3]
   consequential work since 0.12.
 - **Checks** — since 0.15, with `checks` declared, a closure without a passing recorded baseline,
   task-specific, and final run, or whose final run was not the declared one.
-- **Freshness** — a new closure whose code changed after its recorded final check.
+- **Freshness** — a new closure whose code changed during or after its recorded checks. In a monorepo
+  the whole repository counts, because a package's checks may read its siblings.
 - **Version** — a new closure that declares an older version than the project's to avoid its rules.
 - **Identity** — a task or decision id claimed by two files.
 - **Foundation** — no task past `ready` while a declared topic has no accepted decision.

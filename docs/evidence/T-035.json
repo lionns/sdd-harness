@@ -1,0 +1,42 @@
+[
+  {
+    "at": "2026-12-28T16:52:16.339Z",
+    "phase": "baseline",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "579100a225db467bb63acb0f6bb5a91e85b458d7a46d31fc42cc1a981eb5c7bc"
+  },
+  {
+    "at": "2026-12-28T16:52:35.515Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/review-0.15.test.mjs",
+      "tests/fingerprint.test.mjs",
+      "tests/evidence.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "579100a225db467bb63acb0f6bb5a91e85b458d7a46d31fc42cc1a981eb5c7bc"
+  },
+  {
+    "at": "2026-12-28T16:52:52.212Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "579100a225db467bb63acb0f6bb5a91e85b458d7a46d31fc42cc1a981eb5c7bc"
+  }
+]
