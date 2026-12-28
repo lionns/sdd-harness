@@ -9,9 +9,9 @@
  * generates STATUS.md so the result is lint-clean on arrival. Never overwrites without --force, and
  * never copies itself: this script is useless inside an installed project.
  */
-import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, realpathSync, writeFileSync, readFileSync, existsSync, chmodSync, readdirSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ROOT, config, FOUNDATION_TOPICS, DEFAULT_PATHS, PATH_NAME, outsideFences } from "./lib/harness.mjs";
 import { manifest } from "./harness-manifest.mjs";
 
@@ -24,6 +24,8 @@ const AGENTS = {
   codex: ["templates/codex/hooks.json", ".codex/hooks.json"],
   antigravity: ["templates/antigravity/hooks.json", ".agents/hooks.json"],
 };
+// The first line of every version of the hook this installer has shipped.
+const HOOK_HEADING = "Refuses a push whose harness records are invalid";
 const AGENT_DIRS = Object.values(AGENTS).map(([, to]) => to.split("/")[0]);
 
 function parseArgs(argv) {
@@ -123,27 +125,28 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
   ];
 
   // Every file this install writes, so each can be checked before the first one is.
-  const vendored = [
+  const copies = [
     ...trees.flatMap(([from, to]) => {
       const source = join(ROOT, from);
-      return statSync(source).isFile() ? [to]
+      return statSync(source).isFile() ? [[source, to]]
         : readdirSync(source, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-          .map((entry) => `${to}/${relative(source, join(entry.parentPath, entry.name)).split(sep).join("/")}`);
+          .map((entry) => join(entry.parentPath, entry.name))
+          .map((file) => [file, `${to}/${relative(source, file).split(sep).join("/")}`]);
     }),
-    ...SCRIPTS.map((s) => bin(s)),
+    ...SCRIPTS.map((s) => [join(ROOT, "scripts", s), bin(s)]),
   ];
-  const outputs = [...files.map(([path]) => path), ...vendored, "harness.lock", "STATUS.md", docs("decisions/README.md")];
+  const vendored = copies.map(([, to]) => to);
+  const empty = [docs("tasks"), docs("decisions"), ...(profile === "team" && workflow !== "lean" ? [docs("traces")] : [])];
+  const outputs = [...files.map(([path]) => path), ...vendored, ...empty.map((dir) => `${dir}/.gitkeep`),
+    "harness.lock", "STATUS.md", docs("decisions/README.md")];
   const at = (path) => statSync(join(target, path), { throwIfNoEntry: false });
-
-  // A file where a directory has to go, or the reverse: --force cannot settle that by overwriting.
-  const blocked = new Set();
-  for (const path of [...outputs, docs("tasks/.gitkeep")]) {
-    const parts = path.split("/");
-    const parent = parts.slice(1).map((_, n) => parts.slice(0, n + 1).join("/")).find((dir) => { try { return at(dir) && !at(dir).isDirectory(); } catch { return true; } });
-    if (parent) blocked.add(`${parent} is not a directory`);
-    else if (at(path)?.isDirectory()) blocked.add(`${path} is a directory`);
+  const blocked = obstacles(target, outputs);
+  // An active hook is replaced only by a newer copy of itself.
+  const hook = join(target, ".githooks/pre-push");
+  if (hooks && !blocked.length && existsSync(hook) && !readFileSync(hook, "utf8").includes(HOOK_HEADING)) {
+    blocked.push(".githooks/pre-push is this project's own hook. Install without --hooks, and run harness-lint.mjs from it");
   }
-  if (blocked.size) throw new Error(`nothing was written, because this is in the way:\n  ${[...blocked].join("\n  ")}`);
+  if (blocked.length) throw new Error(`nothing was written, because this is in the way:\n  ${blocked.join("\n  ")}`);
 
   const collisions = force ? [] : [
     ...files.map(([path]) => path),
@@ -166,18 +169,18 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
   let pinned = [];
   try { pinned = Object.keys(JSON.parse(readFileSync(join(target, "harness.lock"), "utf8")).files); } catch { /* A first install, or a lock nobody can read. */ }
 
-  for (const [from, to] of trees) cpSync(join(ROOT, from), join(target, to), { recursive: true });
-  for (const script of SCRIPTS) cpSync(join(ROOT, "scripts", script), join(target, bin(script)));
-
+  for (const [from, to] of copies) {
+    mkdirSync(dirname(join(target, to)), { recursive: true });
+    copyFileSync(from, join(target, to));
+  }
   // Before the files: the brownfield seed task lands inside `docs/tasks/`, which does not exist yet.
-  const empty = [docs("tasks"), docs("decisions"), ...(profile === "team" && workflow !== "lean" ? [docs("traces")] : [])];
   for (const dir of empty) {
     mkdirSync(join(target, dir), { recursive: true });
     if (!existsSync(join(target, dir, ".gitkeep"))) writeFileSync(join(target, dir, ".gitkeep"), "");
   }
   for (const [path, contents] of files) writeFileSync(join(target, path), contents);
 
-  // cpSync does not reliably carry the executable bit, and git silently ignores a hook it cannot run.
+  // A copy does not reliably carry the executable bit, and git silently ignores a hook it cannot run.
   if (hooks) chmodSync(join(target, ".githooks/pre-push"), 0o755);
 
   // The lock ships with the copy, filtered to what this install actually wrote: a target without
@@ -201,6 +204,38 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
 }
 
 /**
+ * What would stop `outputs` from being written whole and inside `target`; --force settles none of it.
+ *
+ * A link is followed only while it stays in the project. One that leaves it, or leads nowhere, would
+ * have the install create files somewhere nobody named.
+ */
+function obstacles(target, outputs) {
+  const top = realpathSync.native(target);
+  const found = new Set();
+  const fold = (path) => path.toLowerCase(); // Two names that differ in case are one on macOS and Windows.
+  const parents = (path) => path.split("/").slice(1).map((_, n) => path.split("/").slice(0, n + 1).join("/"));
+  const planned = new Set(outputs.flatMap(parents).map(fold));
+  for (const path of outputs) {
+    if (planned.has(fold(path))) found.add(`${path} would be both a file and a directory`);
+    for (const step of [...parents(path), path]) {
+      const full = join(target, step);
+      const entry = lstatSync(full, { throwIfNoEntry: false });
+      if (!entry) break;
+      let kind = entry;
+      if (entry.isSymbolicLink()) {
+        let inside;
+        try { inside = relative(top, realpathSync.native(full)); } catch { inside = ".."; }
+        if (inside.split(sep)[0] === ".." || isAbsolute(inside)) { found.add(`${step} is a link that leaves the project or leads nowhere`); break; }
+        kind = statSync(full);
+      }
+      if (step !== path && !kind.isDirectory()) { found.add(`${step} is not a directory`); break; }
+      if (step === path && !kind.isFile()) found.add(`${step} is not a file`);
+    }
+  }
+  return [...found];
+}
+
+/**
  * Points git at `.githooks`, unless hooks of the project's own would stop running.
  *
  * git reads one hook directory, so replacing `core.hooksPath`, or setting it over hooks already in
@@ -218,8 +253,11 @@ function wireHooks(target) {
   const wanted = `${prefix}.githooks`;
   const current = git("config", "core.hooksPath");
   const folder = resolve(target, git("rev-parse", "--git-path", "hooks") ?? ".git/hooks");
+  // Compared as git resolves them: `./.githooks` and an absolute path name the same directory.
+  const real = (path) => { try { return realpathSync.native(path); } catch { return path; } };
+  if (real(folder) === real(join(target, ".githooks"))) return `\n  git config core.hooksPath ${current}   (already set)`;
   const own = current === null && existsSync(folder) ? readdirSync(folder).filter((name) => !name.endsWith(".sample")) : [];
-  if (current === wanted || (current === null && !own.length && git("config", "core.hooksPath", wanted) !== null)) {
+  if (current === null && !own.length && git("config", "core.hooksPath", wanted) !== null) {
     return `\n  git config core.hooksPath ${wanted}   (set)`;
   }
   return `\n  The push check is NOT active: this repository already runs hooks from ${current ?? ".git/hooks"}, and they were left alone.`
@@ -229,7 +267,9 @@ function wireHooks(target) {
 /** True when a Claude Code memory file holds `line` where an import is followed: not in code. */
 function imports(path, line) {
   try {
-    const prose = outsideFences(readFileSync(path, "utf8").split(/\r?\n/)).join("\n").replace(/(`+)[\s\S]*?\1/g, " ");
+    // A fence may sit inside a quote or a list, behind their markers.
+    const lines = readFileSync(path, "utf8").split(/\r?\n/).map((text) => text.replace(/^\s*(?:(?:>|[-*+]\s|\d+[.)]\s)\s*)*/, ""));
+    const prose = outsideFences(lines).join("\n").replace(/(`+)[\s\S]*?\1/g, " ");
     return prose.split(/\s+/).some((word) => word === line || word === line.replace("@", "@./"));
   } catch {
     return true; // Not a file anyone can read, so it hides nothing.

@@ -35,11 +35,11 @@ const VENDORS = {
   },
 };
 
-/** The payload, as soon as it is complete: a vendor may leave stdin open. */
+/** The payload, as soon as it is complete: a vendor may leave stdin open. Null when it was cut short. */
 function payload() {
   return new Promise((done) => {
     let text = "";
-    const finish = (value) => { clearTimeout(timer); process.stdin.destroy(); done(value && typeof value === "object" ? value : {}); };
+    const finish = (value) => { clearTimeout(timer); process.stdin.destroy(); done(value === undefined && text.trim() ? null : value && typeof value === "object" ? value : {}); };
     const parsed = () => { try { return JSON.parse(text); } catch { return undefined; } };
     const timer = setTimeout(() => finish(parsed()), PAYLOAD_MS);
     process.stdin.setEncoding("utf8");
@@ -57,12 +57,17 @@ function payload() {
  * that cannot be read is known to be the harness's and not some other tool's.
  */
 function harnessAt(root, ours = false) {
+  // A linter beside a gate, or under its default name in the gate's own project, is an installation too.
   const known = ours || existsSync(join(root, "harness.lock"));
+  const left = existsSync(join(root, "harness.lock"))
+    || (existsSync(join(root, "scripts/harness-lint.mjs")) && existsSync(join(root, ".agents/hooks/harness-gate.mjs")));
   let cfg;
   try {
+    // Reading a named pipe would wait past the vendor's deadline.
+    if (!statSync(join(root, "harness.json")).isFile()) return known ? { root, broken: "harness.json is not a regular file" } : null;
     cfg = JSON.parse(readFileSync(join(root, "harness.json"), "utf8"));
   } catch (error) {
-    if (error.code === "ENOENT") return existsSync(join(root, "harness.lock")) ? { root, broken: "harness.json is missing" } : null;
+    if (error.code === "ENOENT") return left ? { root, broken: "harness.json is missing" } : null;
     return known ? { root, broken: `harness.json cannot be read: ${error.message}` } : null;
   }
   if (!known && typeof cfg?.harness !== "string") return null;
@@ -91,8 +96,12 @@ function checkout(start) {
       const git = join(dir, ".git");
       if (existsSync(git)) {
         if (statSync(git).isDirectory()) return { top: dir, shared: git };
-        const linked = resolve(dir, /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(git, "utf8"))[1]);
-        return { top: dir, shared: realpathSync.native(/[\\/]worktrees[\\/][^\\/]+$/.test(linked) ? dirname(dirname(linked)) : linked) };
+        if (!statSync(git).isFile()) return null;
+        const own = resolve(dir, /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(git, "utf8"))[1]);
+        // git writes `commondir` in a linked worktree's directory and nowhere else.
+        const common = join(own, "commondir");
+        const shared = existsSync(common) && statSync(common).isFile() ? resolve(own, readFileSync(common, "utf8").trim()) : own;
+        return { top: dir, shared: realpathSync.native(shared) };
       }
       if (dirname(dir) === dir) return null;
     }
@@ -104,10 +113,13 @@ function checkout(start) {
 function projectsFor(name, input) {
   const cwd = typeof input.cwd === "string" && input.cwd ? input.cwd : null;
   // Codex runs the hooks of every project around the session and does not say which one this is, so
-  // each run answers for all of them that have a gate.
+  // each run answers for all of them that have a Codex hook, and for no other: running the linter of a
+  // project that never asked for one would use an approval given to somebody else's hook.
   if (name === "codex") {
-    return projectsAbove(cwd ?? process.cwd())
-      .filter(({ root }, i) => i === 0 || existsSync(join(root, ".agents/hooks/harness-gate.mjs")));
+    const found = projectsAbove(cwd ?? process.cwd());
+    const asked = found.filter(({ root }) => existsSync(join(root, ".codex/hooks.json")));
+    // Installed for the user, the hook is the user's own and serves whatever project is open.
+    return harnessAt(realpathSync.native(fileURLToPath(new URL("../../", import.meta.url))), true) ? asked : found.slice(0, 1);
   }
   // The others start the gate of the project they opened. The session may since have moved into a
   // linked worktree of it, whose records are the ones being worked on; any other directory is not
@@ -137,10 +149,12 @@ function verdict({ root, lint, broken }, deadline) {
     { cwd: root, encoding: "utf8", timeout: Math.max(1, deadline - Date.now()), killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 });
   if (result.status === 0) return null;
   if (result.error?.code === "ETIMEDOUT") return damaged("harness-lint did not finish in time.");
+  // Checked before the text: a linter killed half way may already have printed its heading.
+  const ended = !result.error && !result.signal;
   const output = [result.stderr, result.stdout, result.error?.message].filter(Boolean).join("\n").trim();
   const report = output.length > REPORT_CHARS ? `${output.slice(0, REPORT_CHARS)}\n… run harness-lint for the rest.` : output;
   // A crash exits non-zero too, and telling the agent to fix its records would send it the wrong way.
-  if (!/^harness-lint: \d+ problem/m.test(result.stderr ?? "")) return damaged(`harness-lint failed.\n${report || `It ended with ${result.signal ?? result.status}.`}`);
+  if (!ended || !/^harness-lint: \d+ problem/m.test(result.stderr ?? "")) return damaged(`harness-lint failed.\n${report || `It ended with ${result.signal ?? result.status}.`}`);
   return `${report}\n\nThe harness records in ${root} are not valid. Fix them before finishing, or move the task out of \`done\`.`;
 }
 
@@ -154,7 +168,11 @@ const input = await payload();
 
 // Already continued once. Doing it again would loop the session on a record the agent may not be
 // able to fix, so the second pass always lets it end.
-if (vendor.release(input)) {
+if (!input) {
+  // Without it there is no telling whether this turn was already continued, and blocking could loop.
+  console.error("harness-gate: the hook payload was incomplete, so the records were not checked. Run harness-lint.");
+  vendor.allow();
+} else if (vendor.release(input)) {
   vendor.allow();
 } else {
   const deadline = Date.now() + LINT_MS;

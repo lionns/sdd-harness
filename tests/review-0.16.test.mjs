@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -241,4 +241,149 @@ test("12: only an import Claude Code would follow counts as one", () => {
     writeFileSync(join(dir, "CLAUDE.md"), text);
     assert.equal(init(dir).stdout.includes("hides AGENTS.md"), hidden, text);
   }
+});
+
+// The second review, of the fixes above (T-039). Numbered as it reported them.
+const posix = { skip: process.platform === "win32" && "needs symbolic links or named pipes" };
+
+test("second 1: a Codex hook does not run a nested project that has none of its own", () => {
+  const top = join(scratch(), "mono");
+  assert.equal(init(top, "--codex").status, 0);
+  git(top, "init", "-q");
+  const app = join(top, "packages/app");
+  assert.equal(init(app, "--claude").status, 0);
+  const ran = join(top, "ran");
+  for (const file of ["scripts/harness-lint.mjs", ".agents/hooks/harness-gate.mjs"]) {
+    writeFileSync(join(app, file), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(ran)}, "");\n`);
+  }
+  assert.equal(codex(app, top).status, 0);
+  assert.equal(existsSync(ran), false, "nobody approved a Codex hook for that project");
+  breakRecord(top);
+  assert.equal(codex(app, top).status, 2, "the project that has one is still checked");
+});
+
+test("second 2: nothing is written through a link that leaves the project", posix, () => {
+  const outside = scratch();
+  const cases = { "harness.json": join(outside, "new.json"), docs: outside, ".codex": join(outside, "missing") };
+  for (const [link, to] of Object.entries(cases)) {
+    for (const flags of [["--codex"], ["--codex", "--force"]]) {
+      const dir = scratch();
+      symlinkSync(to, join(dir, link));
+      const result = init(dir, ...flags);
+      assert.equal(result.status, 1, `${link} ${flags}`);
+      assert.match(result.stderr, /nothing was written[\s\S]*link/);
+      assert.deepEqual([readdirSync(outside), readdirSync(dir)], [[], [link]]);
+    }
+  }
+  // A link that stays inside is the project's own layout.
+  const dir = scratch();
+  mkdirSync(join(dir, "documentation"));
+  symlinkSync("documentation", join(dir, "docs"));
+  assert.equal(init(dir, "--force").status, 0);
+  assert.ok(existsSync(join(dir, "documentation/sdd/HARNESS.md")) || readdirSync(join(dir, "documentation/sdd")).length > 0);
+  assert.equal(lint(dir).status, 0, lint(dir).stderr);
+});
+
+test("second 3 and 9: a pre-push hook of the project's own is never replaced, nor told to call itself", () => {
+  const repo = scratch();
+  git(repo, "init", "-q");
+  git(repo, "config", "core.hooksPath", ".githooks");
+  mkdirSync(join(repo, ".githooks"));
+  writeFileSync(join(repo, ".githooks/pre-push"), "#!/bin/sh\nnode scripts/harness-lint.mjs && npm test\n");
+  for (const flags of [["--hooks"], ["--hooks", "--force"]]) {
+    const result = init(repo, ...flags);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.githooks\/pre-push[\s\S]*without --hooks/);
+    assert.match(readFileSync(join(repo, ".githooks/pre-push"), "utf8"), /npm test/);
+  }
+  const ours = scratch();
+  git(ours, "init", "-q");
+  assert.equal(init(ours, "--hooks").status, 0);
+  for (const spelling of ["./.githooks", join(ours, ".githooks")]) {
+    git(ours, "config", "core.hooksPath", spelling);
+    const again = init(ours, "--hooks", "--force");
+    assert.equal(again.status, 0, again.stderr);
+    assert.doesNotMatch(again.stdout, /NOT active/, spelling);
+    assert.equal(git(ours, "config", "core.hooksPath"), spelling);
+  }
+});
+
+test("second 4: directories are planned as carefully as files", () => {
+  const team = scratch();
+  mkdirSync(join(team, "docs"));
+  writeFileSync(join(team, "docs/traces"), "mine\n");
+  assert.match(init(team, "--profile=team").stderr, /nothing was written[\s\S]*docs\/traces/);
+  assert.deepEqual(readdirSync(team), ["docs"]);
+  for (const name of ["harness.json", "Harness.json", "JOURNAL.md"]) {
+    const dir = scratch();
+    assert.match(init(dir, `--docs-dir=${name}`).stderr, /nothing was written/, name);
+    assert.deepEqual(readdirSync(dir), []);
+  }
+});
+
+test("second 5: a linked worktree of a submodule is recognised, whatever the submodule is called", () => {
+  const source = install(join(scratch(), "widget"));
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-qm", "start");
+  const parent = scratch();
+  git(parent, "init", "-q");
+  git(parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "worktrees/widget");
+  const main = join(parent, "worktrees/widget");
+  const tree = join(scratch(), "tree");
+  git(main, "worktree", "add", "-q", tree);
+  breakRecord(tree);
+  assert.equal(gate(main, "claude", { cwd: tree }, { env: { CLAUDE_PROJECT_DIR: main } }).status, 2);
+  assert.equal(gate(main, "claude", { cwd: main }, { env: { CLAUDE_PROJECT_DIR: main } }).status, 0);
+});
+
+test("second 6: an installation that lost both its configuration and its lock is still one", () => {
+  for (const vendor of ["claude", "codex"]) {
+    const dir = install(join(scratch(), "app"));
+    for (const file of ["harness.json", "harness.lock"]) rmSync(join(dir, file));
+    const result = gate(dir, vendor);
+    assert.equal(result.status, 2, vendor);
+    assert.match(result.stderr, /harness\.json is missing/);
+  }
+});
+
+test("second 7: a pipe in place of harness.json is reported, not waited for", posix, () => {
+  const dir = install(join(scratch(), "app"));
+  rmSync(join(dir, "harness.json"));
+  assert.equal(run("mkfifo", [join(dir, "harness.json")]).status, 0);
+  const result = gate(dir, "claude", {}, { timeout: 10_000 });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /not a regular file/);
+});
+
+test("second 7: a payload cut short cannot say whether this turn was already continued, so it ends", () => {
+  const dir = install(join(scratch(), "app"));
+  breakRecord(dir);
+  for (const vendor of ["claude", "codex", "antigravity"]) {
+    const result = gate(dir, vendor, {}, { input: '{"cwd": "/somewhere", "stop_hook_' });
+    assert.equal(result.status, 0, vendor);
+    assert.match(result.stderr, /incomplete/);
+    if (vendor === "antigravity") assert.equal(JSON.parse(result.stdout).decision, "stop");
+  }
+});
+
+test("second 8: a linter killed for its output is not a verdict on the records", () => {
+  const dir = install(join(scratch(), "app"));
+  writeFileSync(join(dir, "scripts/harness-lint.mjs"),
+    "import { writeSync } from 'node:fs';\nwriteSync(2, 'harness-lint: 9 problem(s)\\n');\nconst mb = 'y'.repeat(1 << 20);\nfor (let i = 0; i < 80; i++) process.stderr.write(mb);\nprocess.exitCode = 1;\n");
+  const result = gate(dir, "claude", {}, { maxBuffer: 256 * 1024 * 1024 });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /installation/);
+  assert.doesNotMatch(result.stderr, /Fix them before finishing/);
+});
+
+test("second 10: a fence inside a quote or a list is still a fence", () => {
+  for (const text of ["> ~~~\n> @AGENTS.md\n> ~~~\n", "- For example:\n\n    ```\n    @AGENTS.md\n    ```\n"]) {
+    const dir = scratch();
+    writeFileSync(join(dir, "CLAUDE.md"), text);
+    assert.match(init(dir).stdout, /hides AGENTS\.md/, text);
+  }
+  const dir = scratch();
+  writeFileSync(join(dir, "CLAUDE.md"), "> @AGENTS.md\n");
+  assert.doesNotMatch(init(dir).stdout, /hides AGENTS\.md/);
 });

@@ -22,15 +22,15 @@ D-042, D-043, D-046.
   crashes, or stalls, the gate says so and blocks once instead of letting the turn end unchecked.
 - **`--hooks` leaves existing Git hooks running.** It changes `core.hooksPath` only when nothing else
   uses it, and otherwise prints the line to add. It now works in a package below the repository's top.
-- **The installer checks every file before writing any**, `STATUS.md` included, and the lock lists only
-  what the install wrote.
+- **The installer checks every path before writing any**, `STATUS.md` included, and refuses a link that
+  leaves the project, with `--force` too. The lock lists only what the install wrote.
 - **Shared skills** (D-043). The same three skills install in `.claude/skills` for Claude Code and in
   `.agents/skills` for Codex and Antigravity, from one source.
 
 Migration from 0.15.0: install 0.16.0 into an empty directory with the same flags, and copy over the
 files its `harness.lock` lists, the lock itself, and, in `standard`, `CHANGELOG.md`. In `lean`, keep your
 `CHANGELOG.md` and add the heading `### 0.16.0`: finished tasks still need the older ones. Set `harness`
-to `0.16.0` in `harness.json`, then run `harness-status`. A `--claude` install also replaces
+to `0.16.0` in `harness.json`, then run `node scripts/harness-status.mjs`. A `--claude` install also replaces
 `.claude/settings.json` and deletes `.claude/hooks/harness-gate.mjs`, now in `.agents/hooks/`.
 Delete the `CLAUDE.md` the harness installed, or add the line `@AGENTS.md` if you made it your own.
 

@@ -30,7 +30,7 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--workflow=standard\|lean` | `standard` is the current task flow. `lean` installs compact status and tasks, recorded checks, resource assessment, and risk-based human acceptance, without per-task journal or trace. Default `standard` |
 | `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none. If the repository already has Git hooks they are left alone, and init prints the line to add to them |
 | `--claude` | adds a Claude Code turn-end hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
-| `--codex`, `--antigravity` | the same turn-end gate and skills for Codex and Antigravity. Codex asks you to trust the hook with `/hooks` first |
+| `--codex`, `--antigravity` | the same turn-end gate and skills for Codex and Antigravity. Codex asks you to trust the hook with `/hooks` first; that covers every project around the session that has a `.codex/hooks.json` |
 | `--adopt` | the repository already has code — see below |
 | `--force` | overwrite; nothing is overwritten without it |
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |
@@ -70,8 +70,8 @@ work and pending decisions only.
 Use a new test directory for the lean install. Do not use `--force` to turn an existing 0.9
 installation into a pilot: that flag can overwrite project-owned files.
 
-`--hooks` sets `core.hooksPath` when the target is already a git repo, otherwise it prints the one
-command. That setting is per clone, so run `node scripts/harness-lint.mjs` in CI as the backstop.
+`--hooks` sets `core.hooksPath` when the target is already a git repo with no hooks of its own, otherwise
+it prints what to run or add. That setting is per clone, so run `node scripts/harness-lint.mjs` in CI as the backstop.
 
 ## First: settle the foundation
 
