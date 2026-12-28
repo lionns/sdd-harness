@@ -150,12 +150,13 @@ test("an unknown vendor is an error in words, never a silent pass", () => {
 });
 
 test("each skill body stays inside its budget and adds no rule of its own", () => {
-  const skills = join(ROOT, "templates/claude/skills");
+  const skills = join(TEMPLATES, "skills");
   for (const name of readdirSync(skills)) {
     const text = readFileSync(join(skills, name, "SKILL.md"), "utf8");
     const lines = text.split("\n").filter((l, i, a) => i < a.length - 1 || l !== "").length;
     assert.ok(lines <= 40, `${name} is ${lines} lines, budget is 40 — reference docs/sdd/, do not restate it`);
-    assert.match(text, /^description:\s*\S/m, `${name} needs a description or Claude cannot decide to load it`);
+    assert.match(text, /^description:\s*\S/m, `${name} needs a description or no agent can decide to load it`);
+    assert.doesNotMatch(text, /claude|codex|gemini|antigravity/i, `${name} is read by every agent and must name none`);
     assert.match(text, /docs\/sdd\//, `${name} must point at the normative source`);
   }
 });
@@ -164,8 +165,8 @@ test("this repo's vendor and neutral layers are the templates, byte for byte", (
   const walk = (dir, base = dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name), base) : [relative(base, join(dir, e.name))]);
 
-  for (const [from, to] of [["templates/claude", ".claude"], ["templates/githooks", ".githooks"],
-    ["templates/agents/hooks", ".agents/hooks"], ["templates/codex", ".codex"]]) {
+  for (const [from, to] of [["templates/githooks", ".githooks"], ["templates/agents/hooks", ".agents/hooks"], ["templates/codex", ".codex"],
+    ["templates/skills", ".claude/skills"], ["templates/skills", ".agents/skills"]]) {
     const source = join(ROOT, from);
     const installed = join(ROOT, to);
     assert.deepEqual(walk(installed).sort(), walk(source).sort(), `${to} drifted from ${from}`);
@@ -173,5 +174,7 @@ test("this repo's vendor and neutral layers are the templates, byte for byte", (
       assert.equal(readFileSync(join(installed, file), "utf8"), readFileSync(join(source, file), "utf8"), `${to}/${file}`);
     }
   }
-  assert.equal(readFileSync(join(ROOT, ".agents/hooks.json"), "utf8"), readFileSync(join(TEMPLATES, "antigravity/hooks.json"), "utf8"));
+  for (const [from, to] of [["antigravity/hooks.json", ".agents/hooks.json"], ["claude/settings.json", ".claude/settings.json"], ["CLAUDE.md", "CLAUDE.md"]]) {
+    assert.equal(readFileSync(join(ROOT, to), "utf8"), readFileSync(join(TEMPLATES, from), "utf8"), to);
+  }
 });

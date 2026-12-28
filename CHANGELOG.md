@@ -6,16 +6,22 @@ Every released version of the SDD harness, newest first. The rules that govern a
 
 ### 0.16.0 — 2026-12-28
 
-The harness stops depending on Claude Code for its turn-end check. D-042.
+The harness stops depending on one agent for its turn-end check, its rules, and its skills.
+D-042, D-043.
 
 - **One gate.** `.agents/hooks/harness-gate.mjs` runs the linter when a turn ends and answers in the
   format of the agent that asked. It checks the project it is installed in, wherever the session is.
 - **`--codex` and `--antigravity`** install that gate with each agent's own configuration file, and
   combine with `--claude`. They follow the vendors' documentation and stay experimental until they have
   been watched blocking a real session (T-034). Codex runs the hook only after you trust it.
+- **Rules reach Claude Code** (D-043). `CLAUDE.md` is now the import `@AGENTS.md`. Before, it only
+  mentioned the file, so the rules loaded when the model chose to open it.
+- **Shared skills** (D-043). The same three skills install in `.claude/skills` for Claude Code and in
+  `.agents/skills` for Codex and Antigravity, from one source.
 
 Migration from 0.15.0: copy the files `harness.lock` lists, as for 0.15.0. A `--claude` install replaces
 `.claude/settings.json` and deletes `.claude/hooks/harness-gate.mjs`, now in `.agents/hooks/`.
+Replace `CLAUDE.md`, or add the line `@AGENTS.md` to your own.
 
 ### 0.15.0 — 2026-12-28
 

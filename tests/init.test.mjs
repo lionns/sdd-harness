@@ -352,7 +352,8 @@ test("AGENTS.md holds the rules and CLAUDE.md only points at it", () => {
   const pointer = readFileSync(join(dir, "CLAUDE.md"), "utf8");
   const lines = pointer.trimEnd().split("\n");
   assert.ok(lines.length <= 3, `the pointer is ${lines.length} lines — it must never grow rules of its own`);
-  assert.match(pointer, /AGENTS\.md/);
+  // An import, on a line of its own: prose naming the file loads nothing (D-043).
+  assert.equal(pointer.replace(/\r\n/g, "\n"), "@AGENTS.md\n");
 
   const rules = readFileSync(join(dir, "AGENTS.md"), "utf8");
   assert.ok(rules.split("\n").length > 20, "the rules must live in AGENTS.md, not the pointer");
@@ -530,4 +531,46 @@ test("an agent directory that already exists stops the install, naming the file 
     assert.deepEqual(readdirSync(dir), [path.split("/")[0]], "a refused install must not write");
     assert.equal(readFileSync(join(dir, path), "utf8"), "mine\n");
   }
+});
+
+// --- Skills from one source (T-033, D-043) ---
+
+test("skills land where each agent looks for them, once, equal to their source", () => {
+  const source = fileURLToPath(new URL("../templates/skills", import.meta.url));
+  const names = readdirSync(source).sort();
+  assert.deepEqual(names, ["close-task", "plan-task", "propose-governance-change"]);
+  for (const [flags, expected] of [[["--claude"], [".claude"]], [["--codex"], [".agents"]], [["--antigravity"], [".agents"]],
+    [["--codex", "--antigravity"], [".agents"]], [["--claude", "--codex", "--antigravity"], [".agents", ".claude"]], [[], []]]) {
+    const dir = target();
+    const out = init(dir, "--project=x", ...flags);
+    assert.equal(out.code, 0, out.stderr);
+    const found = [".agents", ".claude", ".codex"].filter((top) => existsSync(join(dir, top, "skills")));
+    assert.deepEqual(found, expected, flags.join(" "));
+    for (const top of found) {
+      assert.deepEqual(readdirSync(join(dir, top, "skills")).sort(), names);
+      for (const name of names) {
+        assert.equal(readFileSync(join(dir, top, "skills", name, "SKILL.md"), "utf8"), readFileSync(join(source, name, "SKILL.md"), "utf8"));
+      }
+    }
+    assert.equal(inside(dir, "harness-lint.mjs").code, 0);
+  }
+});
+
+test("editing any installed skill fails lint, naming the copy", () => {
+  const dir = target();
+  init(dir, "--project=x", "--claude", "--codex");
+  for (const top of [".claude", ".agents"]) appendFileSync(join(dir, top, "skills/plan-task/SKILL.md"), "\n- a local rule\n");
+  const { stderr } = inside(dir, "harness-lint.mjs");
+  assert.match(stderr, /\.claude\/skills\/plan-task\/SKILL\.md\n\s+does not match/);
+  assert.match(stderr, /\.agents\/skills\/plan-task\/SKILL\.md\n\s+does not match/);
+});
+
+test("a project with its own CLAUDE.md is told which line loads the rules", () => {
+  const dir = target();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "CLAUDE.md"), "# Mine\n");
+  const refused = init(dir, "--project=x", "--claude");
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /CLAUDE\.md.*@AGENTS\.md/);
+  assert.deepEqual(readdirSync(dir), ["CLAUDE.md"]);
 });

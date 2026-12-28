@@ -24,9 +24,12 @@ export const VENDORED = [
   ["pilot", "pilot"],
   ["templates/githooks", ".githooks"],
   ["templates/agents/hooks", ".agents/hooks"],
-  ["templates/claude", ".claude"],
+  ["templates/claude/settings.json", ".claude/settings.json"],
   ["templates/codex", ".codex"],
   ["templates/antigravity/hooks.json", ".agents/hooks.json"],
+  // One source, two places: Claude Code reads only the first, the other agents the second (D-043).
+  ["templates/skills", ".claude/skills"],
+  ["templates/skills", ".agents/skills"],
 ];
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>

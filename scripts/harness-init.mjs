@@ -18,13 +18,13 @@ import { manifest } from "./harness-manifest.mjs";
 const PROFILES = ["solo", "team"];
 const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs"];
 const WORKFLOWS = ["standard", "lean"];
-/** What each agent flag installs beside the shared gate, as `[source, installed]` (D-042). */
+/** Each agent's own configuration, as `[source, installed]`, beside the shared gate (D-042). */
 const AGENTS = {
-  claude: ["templates/claude", ".claude"],
-  codex: ["templates/codex", ".codex"],
+  claude: ["templates/claude/settings.json", ".claude/settings.json"],
+  codex: ["templates/codex/hooks.json", ".codex/hooks.json"],
   antigravity: ["templates/antigravity/hooks.json", ".agents/hooks.json"],
 };
-const AGENT_DIRS = [".agents", ".codex"];
+const AGENT_DIRS = Object.fromEntries(Object.values(AGENTS).map(([, to]) => [to.split("/")[0], to]));
 
 function parseArgs(argv) {
   const flags = {};
@@ -118,6 +118,9 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
     // tells it when to run and how to answer (D-042).
     ...(agents.length ? [["templates/agents/hooks", ".agents/hooks"]] : []),
     ...agents.map((agent) => AGENTS[agent]),
+    // Skills have one source, copied to where each agent looks for them (D-043).
+    ...(agents.includes("claude") ? [["templates/skills", ".claude/skills"]] : []),
+    ...(agents.some((agent) => agent !== "claude") ? [["templates/skills", ".agents/skills"]] : []),
   ];
 
   const collisions = force ? [] : [
@@ -126,14 +129,15 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
     // that would be replaced is named when there is one.
     ...trees.flatMap(([, to]) => {
       const top = to.split("/")[0];
-      const hooks = `${top}/hooks.json`;
-      return !AGENT_DIRS.includes(top) ? [to] : existsSync(join(target, hooks)) ? [hooks] : [top];
+      const own = AGENT_DIRS[top];
+      return !own ? [to] : [existsSync(join(target, own)) ? own : top];
     }),
     ...SCRIPTS.map((s) => bin(s)),
     "harness.lock",
   ].filter((path, i, all) => existsSync(join(target, path)) && all.indexOf(path) === i);
   if (collisions.length) {
-    throw new Error(`${collisions.length} path(s) already exist — pass --force to overwrite:\n  ${collisions.join("\n  ")}`);
+    throw new Error(`${collisions.length} path(s) already exist — pass --force to overwrite:\n  ${collisions.join("\n  ")}`
+      + (collisions.includes("CLAUDE.md") ? "\n  To keep your CLAUDE.md, add the line `@AGENTS.md` to it: that is what loads the rules in Claude Code." : ""));
   }
 
   for (const [from, to] of trees) cpSync(join(ROOT, from), join(target, to), { recursive: true });
