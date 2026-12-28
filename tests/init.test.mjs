@@ -345,15 +345,12 @@ test("--claude refuses to clobber an existing .claude/", () => {
   assert.match(refused.stderr, /\.claude/, "an adopter's own hooks must never be silently overwritten");
 });
 
-test("AGENTS.md holds the rules and CLAUDE.md only points at it", () => {
+test("AGENTS.md holds the rules, and no CLAUDE.md is installed to hide it", () => {
   const dir = target();
-  assert.equal(init(dir, "--project=my-app").code, 0);
-
-  const pointer = readFileSync(join(dir, "CLAUDE.md"), "utf8");
-  const lines = pointer.trimEnd().split("\n");
-  assert.ok(lines.length <= 3, `the pointer is ${lines.length} lines — it must never grow rules of its own`);
-  // An import, on a line of its own: prose naming the file loads nothing (D-043).
-  assert.equal(pointer.replace(/\r\n/g, "\n"), "@AGENTS.md\n");
+  assert.equal(init(dir, "--project=my-app", "--claude").code, 0);
+  // Claude Code reads AGENTS.md itself, from any directory, only while no CLAUDE.md exists (D-046).
+  assert.equal(existsSync(join(dir, "CLAUDE.md")), false);
+  assert.equal(existsSync(new URL("../CLAUDE.md", import.meta.url)), false);
 
   const rules = readFileSync(join(dir, "AGENTS.md"), "utf8");
   assert.ok(rules.split("\n").length > 20, "the rules must live in AGENTS.md, not the pointer");
@@ -565,12 +562,20 @@ test("editing any installed skill fails lint, naming the copy", () => {
   assert.match(stderr, /\.agents\/skills\/plan-task\/SKILL\.md\n\s+does not match/);
 });
 
-test("a project with its own CLAUDE.md is told which line loads the rules", () => {
-  const dir = target();
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "CLAUDE.md"), "# Mine\n");
-  const refused = init(dir, "--project=x", "--claude");
-  assert.equal(refused.code, 1);
-  assert.match(refused.stderr, /CLAUDE\.md.*@AGENTS\.md/);
-  assert.deepEqual(readdirSync(dir), ["CLAUDE.md"]);
+test("a project with its own CLAUDE.md keeps it, and is told when it hides the rules", () => {
+  for (const [path, contents, told] of [["CLAUDE.md", "# Mine\n", true], [".claude/CLAUDE.md", "See `@AGENTS.md`.\n", true],
+    ["CLAUDE.local.md", "# Mine\n", true], ["CLAUDE.md", "# Mine\r\n\r\n@AGENTS.md\r\n", false], [".claude/CLAUDE.md", "@../AGENTS.md\n", false]]) {
+    const dir = target();
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), contents);
+    const out = init(dir, "--project=x");
+    assert.equal(out.code, 0, out.stderr);
+    assert.equal(readFileSync(join(dir, path), "utf8"), contents);
+    assert.equal(out.stdout.includes(`Your ${path} hides AGENTS.md`), told, path);
+    if (told) assert.match(out.stdout, path.startsWith(".claude/") ? /`@\.\.\/AGENTS\.md`/ : /`@AGENTS\.md`/);
+    assert.equal(inside(dir, "harness-lint.mjs").code, 0);
+  }
+  const plain = init(target(), "--project=x", "--claude").stdout;
+  assert.doesNotMatch(plain, /hides AGENTS\.md/);
+  assert.match(plain, /start Claude Code at the project root/i);
 });

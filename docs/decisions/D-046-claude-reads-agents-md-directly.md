@@ -1,6 +1,6 @@
 # D-046 — Claude Code reads AGENTS.md directly; installs ship no CLAUDE.md
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Supersedes: partially D-043
 - Tasks: T-034

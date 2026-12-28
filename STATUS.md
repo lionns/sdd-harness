@@ -9,7 +9,6 @@ Harness `0.16.0` · profile `solo`
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
-| [T-034](docs/tasks/T-034-prove-agents-live.md) | `doing` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -42,24 +41,25 @@ Harness `0.16.0` · profile `solo`
 | [T-031](docs/tasks/T-031-bind-evidence-to-code.md) | `done` | Make evidence stop counting once the code it checked has changed, then release T-029 to T-031 as 0.15.0. |
 | [T-032](docs/tasks/T-032-gate-adapters.md) | `done` | Make one gate check harness records at the end of a turn in Claude Code, Codex, and Antigravity, from any directory of the project. |
 | [T-033](docs/tasks/T-033-one-source-for-skills.md) | `done` | Make CLAUDE.md import AGENTS.md, and install the same three skills where each supported agent looks for them. |
+| [T-034](docs/tasks/T-034-prove-agents-live.md) | `done` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
 | [T-035](docs/tasks/T-035-independent-review-0-15.md) | `done` | Reproduce the findings Codex reported on pull request 5, and fix the confirmed ones before 0.15.0 is merged. |
 | [T-036](docs/tasks/T-036-second-review-0-15.md) | `done` | Fix what the second Codex review found in the fixes of T-035, and stop a closure from being committed with unchecked code. |
 | [T-037](docs/tasks/T-037-ci-on-three-platforms.md) | `done` | Run this repository's checks on every platform an adopter may use, and fix what fails there. |
 
 ## Next
 
-**T-034** (`doing`) — Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0.
+**T-024** (`ready`) — Compare lean and standard on comparable work in adopting projects before proposing a default change.
 
 ## Open decisions
 
-- D-046 — Claude Code reads AGENTS.md directly; installs ship no CLAUDE.md — `proposed`, needs human approval
+None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
+- 2026-12-28 | T-034 | done | gate, rules, and skills watched in real sessions of four agents; no CLAUDE.md shipped | 14 files | tests 232/233, 1 skipped, lint clean; 25 live sessions | D-046
 - 2026-12-28 | T-033 | done | CLAUDE.md imports the rules; skills shared from one source | 20 files | tests 232/233, 1 skipped, lint clean | D-043
 - 2026-12-28 | T-032 | done | one turn-end gate for Claude Code, Codex, and Antigravity; 0.16.0 | 25 files | tests 229/230, 1 skipped, lint clean | D-042
 - 2026-12-28 | T-037 | done | CI on Linux, macOS, and Windows; two CRLF defects fixed | 16 files | tests 208/209, 1 skipped, CI green | -
 - 2026-12-28 | T-036 | done | second 0.15.0 review closed; staged code must be the checked code | 20 files | tests 207/208, 1 skipped, lint clean | D-045
-- 2026-12-28 | T-035 | done | 14 findings of the independent 0.15.0 review confirmed and fixed | 17 files | tests 191/192, 1 skipped, lint clean | -
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

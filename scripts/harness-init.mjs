@@ -80,7 +80,6 @@ export function plan({ project, profile, workflow = "standard", adopt = false, r
   const files = [
     ["harness.json", `${JSON.stringify(harness, null, 2)}\n`],
     ["AGENTS.md", renamePaths(readFileSync(join(root, workflow === "lean" ? "templates/AGENTS-lean.md" : "templates/AGENTS.md"), "utf8"), paths)],
-    ["CLAUDE.md", readFileSync(join(root, "templates/CLAUDE.md"), "utf8")],
     ...(workflow === "lean" ? [] : [["JOURNAL.md", readFileSync(join(root, "templates/JOURNAL.md"), "utf8")]]),
     ["CHANGELOG.md", workflow === "lean"
       ? `# Installed harness\n\n### ${version} — lean pilot\n\nRelease history: source repository.\n`
@@ -136,8 +135,7 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
     "harness.lock",
   ].filter((path, i, all) => existsSync(join(target, path)) && all.indexOf(path) === i);
   if (collisions.length) {
-    throw new Error(`${collisions.length} path(s) already exist — pass --force to overwrite:\n  ${collisions.join("\n  ")}`
-      + (collisions.includes("CLAUDE.md") ? "\n  To keep your CLAUDE.md, add the line `@AGENTS.md` to it: that is what loads the rules in Claude Code." : ""));
+    throw new Error(`${collisions.length} path(s) already exist — pass --force to overwrite:\n  ${collisions.join("\n  ")}`);
   }
 
   for (const [from, to] of trees) cpSync(join(ROOT, from), join(target, to), { recursive: true });
@@ -220,6 +218,14 @@ try {
     // Windows has no executable bit, so git records the hook without one and ignores it elsewhere.
     if (process.platform === "win32") console.log("  So the hook also runs on macOS and Linux:  git add --chmod=+x .githooks/pre-push");
   }
+  // Claude Code reads AGENTS.md by itself only while the project has none of these (D-046).
+  for (const [path, line] of [["CLAUDE.md", "@AGENTS.md"], [".claude/CLAUDE.md", "@../AGENTS.md"], ["CLAUDE.local.md", "@AGENTS.md"]]) {
+    const own = join(target, path);
+    if (existsSync(own) && !readFileSync(own, "utf8").split(/\r?\n/).some((text) => text.trim() === line)) {
+      console.log(`\n  Your ${path} hides AGENTS.md from Claude Code. To load these rules too, add this line to it:  \`${line}\``);
+    }
+  }
+  if (agents.includes("claude")) console.log("\n  Start Claude Code at the project root: from a subdirectory it does not read .claude/settings.json, so the turn-end check does not run.");
   // Codex ties its trust to the hook's contents, and only the user can give it.
   if (agents.includes("codex")) console.log("\n  Codex runs this project's hook only after you review it: open Codex here, run /hooks, and trust it. Again after it changes.");
   console.log(adopt

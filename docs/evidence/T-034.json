@@ -11,5 +11,32 @@
     "outputTail": "",
     "declared": true,
     "code": "70e854b504f8dd098e44a177c5703c79d7709629309cc67c79413648cfb9ddb9"
+  },
+  {
+    "at": "2026-12-28T17:50:43.894Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs",
+      "tests/readme.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "5209e6b36fd5417594d0e24f5bbf88d85ccd28ca4b2b6959659d4e4c370395da"
+  },
+  {
+    "at": "2026-12-28T17:50:54.811Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "5209e6b36fd5417594d0e24f5bbf88d85ccd28ca4b2b6959659d4e4c370395da"
   }
 ]

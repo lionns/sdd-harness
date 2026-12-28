@@ -6,7 +6,7 @@
     "so": "I do not re-explain context or discover stale assumptions mid-task",
     "criteria": [
       "STATUS.md is generated from the records and never hand-edited",
-      "CLAUDE.md names it as the first file to read"
+      "AGENTS.md names it as the first file to read"
     ]
   },
   {

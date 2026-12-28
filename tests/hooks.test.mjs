@@ -174,7 +174,7 @@ test("this repo's vendor and neutral layers are the templates, byte for byte", (
       assert.equal(readFileSync(join(installed, file), "utf8"), readFileSync(join(source, file), "utf8"), `${to}/${file}`);
     }
   }
-  for (const [from, to] of [["antigravity/hooks.json", ".agents/hooks.json"], ["claude/settings.json", ".claude/settings.json"], ["CLAUDE.md", "CLAUDE.md"]]) {
+  for (const [from, to] of [["antigravity/hooks.json", ".agents/hooks.json"], ["claude/settings.json", ".claude/settings.json"]]) {
     assert.equal(readFileSync(join(ROOT, to), "utf8"), readFileSync(join(TEMPLATES, from), "utf8"), to);
   }
 });
