@@ -250,12 +250,15 @@ function statOrNull(path) {
   }
 }
 
+/** The directories under docs that hold records of the work rather than the work. */
+export const RECORD_DIRS = ["tasks", "decisions", "traces", "evidence", "reviews"];
+
 /** Where the repository around `root` starts, and which of its paths are this project's records. */
 function layout(root) {
   const top = oneLine(git(root, ["rev-parse", "--show-toplevel"]));
   const prefix = oneLine(git(root, ["rev-parse", "--show-prefix"]));
   const docs = `${prefix}${docsPath("", root)}`;
-  const records = ["tasks", "decisions", "traces", "evidence"].map((dir) => `${docs}/${dir}/`);
+  const records = RECORD_DIRS.map((dir) => `${docs}/${dir}/`);
   const ours = (path) => {
     // On a disk that ignores case, `Docs` opens the `docs` git tracks, and no record would match.
     const spelled = path.slice(0, docs.length);
@@ -308,6 +311,29 @@ export function stagedElsewhere(task, root = ROOT) {
   }
   const staged = new Set(unstaged.length ? list(...diff, "--cached") : []);
   return unstaged.filter((path) => staged.has(path)).map(text).sort();
+}
+
+/**
+ * What the working tree changed since `base`: the commit, the diff as text, and the paths, with files
+ * git does not track yet apart. Records are left out, except decisions, which constrain the work.
+ */
+export function changesSince(base, root = ROOT) {
+  const { topDir, prefix } = layout(root);
+  const commit = oneLine(git(root, ["rev-parse", "--verify", "-q", "--end-of-options", `${base}^{commit}`]));
+  const dir = text(prefix);
+  const skip = [`${dir}STATUS.md`, `${dir}JOURNAL.md`,
+    ...RECORD_DIRS.filter((name) => name !== "decisions").map((name) => `${dir}${docsPath(name, root)}`)]
+    .map((path) => `:(top,exclude,literal)${path}`);
+  const all = ["--", ":(top)", ...skip];
+  const list = (...args) => git(topDir, [...args, ...all]).split("\0").filter(Boolean).map(text);
+  const plain = ["--no-ext-diff", "--no-textconv", "--no-relative"];
+  return {
+    commit,
+    head: oneLine(git(root, ["rev-parse", "HEAD"])),
+    diff: text(git(topDir, ["diff", "--no-color", ...plain, commit, ...all])),
+    changed: list("diff", "--name-only", "-z", ...plain, commit),
+    untracked: list("ls-files", "-o", "-z", "--exclude-standard"),
+  };
 }
 
 /**

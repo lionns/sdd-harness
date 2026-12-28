@@ -41,6 +41,7 @@ in `docs/decisions/`, and a `VERSION.md` entry when behavior changes. Propose; d
 ```sh
 node scripts/harness-status.mjs   # regenerate STATUS.md and the decision index
 node scripts/harness-evidence.mjs # run a task's checks and record the result
+node scripts/harness-review.mjs   # have another vendor's model review a task that asks for it
 node scripts/harness-lint.mjs     # enforce budgets, record shape, and closure integrity
 ```
 

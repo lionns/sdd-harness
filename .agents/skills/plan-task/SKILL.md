@@ -19,6 +19,9 @@ copy the standard template from `TEMPLATES.md` rather than inventing a shape.
   not a criterion; a command, an observable result, or a file state is.
 - State scope and out-of-scope. Out-of-scope is where a task earns its size back.
 - Name the task-specific check. Baseline and final are what `harness.json` declares under `checks`.
+- Set `review: independent` when a defect would be costly and tests may not show it: security, data,
+  migrations, or the rules others rely on. It needs `review.reviewers` in `harness.json`; if a person has
+  not declared any, say so instead of adding one (`PROTOCOLS.md` § Independent review).
 - Label every assumption as an assumption and cite what it rests on.
 - 120-line budget. Exceeding it means the task is really several tasks (`PROTOCOLS.md` § Budgets).
 

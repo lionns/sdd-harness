@@ -10,6 +10,7 @@ import {
   budgetContractProblems, checksProblems, taskBudgetSections, docsPath, scriptsPath, closedAtHead, fingerprint, inRepository, outsideFences, stagedElsewhere, GitError,
   TASK_STATES, DECISION_STATES, PATH_NAME, CHECK_PHASES,
 } from "./lib/harness.mjs";
+import { closureProblems, declarationProblems } from "./lib/review.mjs";
 import { renderStatus, renderDecisionIndex } from "./harness-status.mjs";
 
 const problems = [];
@@ -106,6 +107,7 @@ const askGit = (question) => {
 const checksDeclared = cfg.checks !== undefined;
 const checksWrong = checksDeclared ? checksProblems(cfg.checks) : [];
 for (const message of checksWrong) fail("harness.json", message);
+if (cfg.review !== undefined) for (const message of declarationProblems(cfg.review)) fail("harness.json", message);
 
 const decisionIds = new Set(decisions().map((d) => d.id));
 const journalIds = new Set(journal().map((e) => e.line.split("|")[1]?.trim()));
@@ -229,6 +231,9 @@ for (const task of tasks()) {
     fail(where, `harness "${task.meta.harness}" is not a version in ${changelog} (${versions.join(", ")})`);
   }
 
+  const reviewed = since(task.meta.harness, 17) && task.meta.review;
+  if (reviewed && reviewed !== "independent") fail(where, `review "${reviewed}" is not independent, the only kind there is (D-047)`);
+
   const newLean = task.meta.workflow === "lean" && currentLeanRules(task.meta.harness);
   const scope = (section(task.text, "Scope") ?? []).join("\n");
   const resourceImpact = fieldValue(scope, "Resource impact");
@@ -323,6 +328,7 @@ for (const task of tasks()) {
     const lean = task.meta.workflow === "lean";
     const closure = lean ? "lean closure" : "closure";
     const evidencePath = join(ROOT, docsPath(`evidence/${task.meta.id}.json`));
+    let answered = reviewed === "independent" ? [] : null; // The evidence a review is held to, once read.
     if (lean || (checksDeclared && since(task.meta.harness, 15)
         && (existsSync(evidencePath) || !held || isNewClosure))) {
       let records;
@@ -335,6 +341,8 @@ for (const task of tasks()) {
         if (!Array.isArray(records)) {
           fail(where, `${docsPath(`evidence/${task.meta.id}.json`)} must be an array`);
         } else {
+          // A review that was run is answered even if the task has since stopped asking for one.
+          if (answered || (since(task.meta.harness, 17) && records.some((item) => item?.phase === "review"))) answered = records;
           for (const phase of ["baseline", "task-specific", "final"]) {
             const run = lastRun(records, phase);
             if (!run.length || !run.every(passed)) fail(where, `${closure} needs a passing recorded ${phase} command`);
@@ -409,6 +417,7 @@ for (const task of tasks()) {
         }
       }
     }
+    if (answered) for (const message of closureProblems(task.meta.id, task.text, answered)) fail(where, message);
   }
 
   if (cfg.profile === "team") {

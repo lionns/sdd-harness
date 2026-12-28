@@ -1,6 +1,6 @@
 # D-047 — Another model reviews consequential work, and closure depends on answering it
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Supersedes: none
 - Tasks: T-040, T-041

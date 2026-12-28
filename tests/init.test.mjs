@@ -218,7 +218,7 @@ test("harness-init does not copy itself into the target", () => {
   const dir = target();
   init(dir, "--project=my-app");
   assert.equal(existsSync(join(dir, "scripts/harness-init.mjs")), false);
-  for (const script of ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs", "lib/harness.mjs"]) {
+  for (const script of ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs", "harness-review.mjs", "lib/evidence.mjs", "lib/review.mjs", "lib/harness.mjs"]) {
     assert.ok(existsSync(join(dir, "scripts", script)), `${script} must be installed`);
   }
 });

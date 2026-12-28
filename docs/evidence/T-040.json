@@ -1,0 +1,40 @@
+[
+  {
+    "at": "2026-12-28T19:33:49.121Z",
+    "phase": "baseline",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "e9f8c113dc04d59a8abc41d0546a59bd8b2707840d13265445d3a073597ed148"
+  },
+  {
+    "at": "2026-12-28T19:41:06.020Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/review-command.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "23e18a963df0c5efcb273eaf78fa24fc932c29da6ffd117d61974bb5452dd92b"
+  },
+  {
+    "at": "2026-12-28T19:41:49.648Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "23e18a963df0c5efcb273eaf78fa24fc932c29da6ffd117d61974bb5452dd92b"
+  }
+]

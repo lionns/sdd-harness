@@ -4,6 +4,23 @@ Every released version of the SDD harness, newest first. The rules that govern a
 `MAJOR`, `MINOR` and `PATCH` mean, and what a change to the harness requires — live in
 [`docs/sdd/VERSION.md`](docs/sdd/VERSION.md).
 
+### 0.17.0 — 2026-12-28
+
+Another vendor's model can review the work, and a task that asks for it closes only once every finding
+is answered. D-047.
+
+- **`harness-review <task> --author=<name>`** sends the change to a reviewer other than the author,
+  stores the answer in `docs/reviews/`, and records the run. A reviewer that fails, stalls, changes a
+  file, or answers in no readable form does not count.
+- **`review: independent`** in a task requires it. Every finding is `fixed`, or `rejected` with a reason;
+  a critical or high one needs a second round after the fixes, which is the last.
+- **Off by default.** Nothing is sent until a person declares `review.reviewers` in `harness.json`.
+- `docs/reviews/` holds records, so what is in it no longer counts as code in the evidence.
+
+Migration from 0.16.0: as for 0.15.0 below, with `0.17.0` in place of `0.16.0`. Without `review` in
+`harness.json` nothing else changes. A task under way whose project already had a `docs/reviews/`
+directory runs its checks again.
+
 ### 0.16.0 — 2026-12-28
 
 The harness stops depending on one agent for its turn-end check, its rules, and its skills.

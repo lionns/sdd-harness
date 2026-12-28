@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.16.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.17.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -36,7 +36,7 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |
 | `--scripts-dir` | names the scripts directory the same way. Init refuses a name that differs from an existing directory only in letter case |
 
-You get `docs/sdd/`, blank specification templates in `docs/project/`, the three enforcement scripts,
+You get `docs/sdd/`, blank specification templates in `docs/project/`, the scripts that enforce the rules,
 `harness.json`, and an `AGENTS.md` telling the agent to read `STATUS.md` first. Standard installs
 also get `JOURNAL.md`; lean installs get the `pilot/` guide. Both start lint-clean.
 
@@ -127,6 +127,30 @@ This catches shortcuts and mistakes, not someone set on getting around it. It do
 
 Run the same commands in CI to cover them.
 
+## Another model's review
+
+Optional, and off until you declare who reviews. A review **sends your code to that vendor and spends
+that account's quota**, so the harness runs only what `harness.json` names:
+
+```json
+"review": { "reviewers": { "codex": ["codex", "exec", "--sandbox", "read-only", "--ephemeral", "-"] } }
+```
+
+Each entry is a vendor's name and a read-only command that takes the prompt on stdin and prints the
+answer. Mark a task `review: independent`, then:
+
+```sh
+node scripts/harness-review.mjs T-004 --author=claude   # --base=<commit> when the work is committed
+```
+
+It picks a reviewer other than the author and keeps the answer in `docs/reviews/`. The task closes once
+every finding is answered as `fixed`, or `rejected` with a reason. A critical or high finding calls for
+a second round after the fixes, and there is never a third.
+
+It cannot tell who really wrote the change, whether a finding you call fixed is, or whether fixes made
+after the last round are right. An agent can also leave `review: independent` out, so look for it when
+you accept a plan.
+
 ## The loop
 
 Once the foundation exists, every task follows these gates.
@@ -192,6 +216,7 @@ npm run check                     # tests, regenerate, lint — in that order
 node scripts/harness-status.mjs   # regenerate STATUS.md and the decision index
 node scripts/harness-lint.mjs     # enforce; exit 1 on any violation
 node scripts/harness-evidence.mjs # run a task's checks and record the result
+node scripts/harness-review.mjs   # have another vendor's model review a task
 npm run init -- <dir> --project=x # install into another repository
 npm test                          # this repo's own suite
 ```

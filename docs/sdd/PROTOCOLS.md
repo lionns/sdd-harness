@@ -121,3 +121,13 @@ assessment.
 - Agent review is not human validation; in `team` they are separate gates.
 - If nothing is wrong, say so plainly and list residual verification gaps.
 - Separate follow-up suggestions from required fixes.
+
+### Independent review
+
+A task with `review: independent` is read by another vendor's model before it closes (D-047), through
+`scripts/harness-review.mjs <task> --author=<who wrote it>`, once `harness.json` declares
+`review.reviewers`. Ask for it when a defect would be costly and tests may not show it; declaring a
+reviewer, which receives the code, is a person's decision. Reproduce each finding before acting on it.
+Answer every one in `## Review`: `- R1-2 · fixed · <how>` or `- R1-2 · rejected · <reason>`. After a
+critical or high finding a second and last round reads the fixes. Then run the task-specific and
+final checks. Code changed after a review that asked for no change has to be reviewed.
