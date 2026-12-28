@@ -12,6 +12,7 @@ Harness `0.15.0` · profile `solo`
 | [T-032](docs/tasks/T-032-gate-adapters.md) | `ready` | Make one gate check harness records at the end of a turn in Claude Code, Codex, and Antigravity, from any directory of the project. |
 | [T-033](docs/tasks/T-033-one-source-for-skills.md) | `ready` | Make CLAUDE.md import AGENTS.md, and install the same three skills where each supported agent looks for them. |
 | [T-034](docs/tasks/T-034-prove-agents-live.md) | `ready` | Watch each supported agent load the rules, find a skill, and be stopped by an invalid record, then release only what worked as 0.16.0. |
+| [T-037](docs/tasks/T-037-ci-on-three-platforms.md) | `doing` | Run this repository's checks on every platform an adopter may use, and fix what fails there. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -47,7 +48,7 @@ Harness `0.15.0` · profile `solo`
 
 ## Next
 
-**T-024** (`ready`) — Compare lean and standard on comparable work in adopting projects before proposing a default change.
+**T-037** (`doing`) — Run this repository's checks on every platform an adopter may use, and fix what fails there.
 
 ## Open decisions
 
