@@ -328,7 +328,6 @@ for (const task of tasks()) {
     const lean = task.meta.workflow === "lean";
     const closure = lean ? "lean closure" : "closure";
     const evidencePath = join(ROOT, docsPath(`evidence/${task.meta.id}.json`));
-    let answered = reviewed === "independent" ? [] : null; // The evidence a review is held to, once read.
     if (lean || (checksDeclared && since(task.meta.harness, 15)
         && (existsSync(evidencePath) || !held || isNewClosure))) {
       let records;
@@ -341,8 +340,6 @@ for (const task of tasks()) {
         if (!Array.isArray(records)) {
           fail(where, `${docsPath(`evidence/${task.meta.id}.json`)} must be an array`);
         } else {
-          // A review that was run is answered even if the task has since stopped asking for one.
-          if (answered || (since(task.meta.harness, 17) && records.some((item) => item?.phase === "review"))) answered = records;
           for (const phase of ["baseline", "task-specific", "final"]) {
             const run = lastRun(records, phase);
             if (!run.length || !run.every(passed)) fail(where, `${closure} needs a passing recorded ${phase} command`);
@@ -417,7 +414,19 @@ for (const task of tasks()) {
         }
       }
     }
-    if (answered) for (const message of closureProblems(task.meta.id, task.text, answered)) fail(where, message);
+    if (since(task.meta.harness, 17)) {
+      let runs = [];
+      try {
+        runs = JSON.parse(readFileSync(evidencePath, "utf8"));
+      } catch { /* No evidence, or none that can be read, is no review. */ }
+      if (!Array.isArray(runs)) runs = [];
+      // A review that was run is answered even if the task has since stopped asking for one, and with
+      // or without declared `checks`, which are another rule.
+      if (reviewed === "independent" || runs.some((item) => item?.phase === "review" && item.exitCode === 0)) {
+        if (isNewClosure) currentCode ??= askGit(() => fingerprint());
+        for (const message of closureProblems(task.meta.id, task.text, runs, isNewClosure ? currentCode : undefined)) fail(where, message);
+      }
+    }
   }
 
   if (cfg.profile === "team") {

@@ -8,6 +8,7 @@ role: Implementer
 goal: Give a task one command that has another vendor's model review it read-only, and keep the task open until every finding is answered.
 decisions: [D-047]
 implements: [FR-25]
+review: independent
 ---
 
 ## Sources
@@ -59,20 +60,39 @@ implements: [FR-25]
 - Files: `scripts/harness-review.mjs`, `scripts/lib/review.mjs`, `scripts/lib/evidence.mjs` (moved out
   of `harness-evidence.mjs`), lint, installer, manifest, `docs/sdd/`, skills, README, CHANGELOG.
 - Baseline result: green before any change, recorded in evidence.
-- Final result: `docs/evidence/T-040.json`; `npm run check` 268 passed, 1 skipped, lint clean.
-- Not executed: a real reviewer. Every run here used a stub; T-041 watches the vendors.
+- Final result: `docs/evidence/T-040.json`; `npm run check` 285 passed, 1 skipped, lint clean.
+- Not executed: reviews on Windows or Linux with a real vendor; T-041 watched them on macOS.
 - Decisions recorded: D-047.
-- Follow-up: T-041, which also reviews this task.
+- Follow-up: T-024.
 
 ## Review
 
-- Reviewed only by the implementing agent, so far.
-- Added beyond D-047's wording: when the last review asked for no change, code changed after it has to
-  be reviewed. Otherwise a task could close on a review of different code.
-- Known limits, in README: who wrote the change is declared; fixes after the last round are not
-  reviewed; an agent can leave `review: independent` out of a plan.
-- The range defaults to uncommitted work. With part of it already committed, `--base` has to say so;
-  the command prints what it sends.
+- R1-1 · fixed · the review is read from the evidence whether or not `checks` is declared
+- R1-2 · fixed · round two needs round one's answers and the same range, records the verdicts it was
+  shown, and lint rejects a verdict changed afterwards. Not covered: an unrelated edit still counts as a
+  change, and only the reviewer can tell that it is not the fix
+- R1-3 · fixed · file modes and ignored files count; an ignored directory is one entry, said in README
+- R1-4 · fixed · one review of a task at a time, by a lock
+- R1-5 · fixed · the command offered for a large change carries the same exclusions
+- R1-6 · fixed · only the file names the harness writes there are records
+- R1-7 · fixed · the verdict ends the answer, a heading says what is wrong, and `incomplete` never passes
+- R1-8 · fixed · one snapshot is taken before reading anything and compared before sending
+
+- R2-1 · fixed · the whole reason is recorded and has to match at closure
+- R2-2 · fixed · the snapshot comes before the declaration, the task, and the evidence are read
+- R2-3 · fixed · a new closure compares the last review with the working tree
+- R2-4 · fixed · refused before sending; who reviews does not count as a change, nor does committing
+- R2-5 · fixed · what is staged is part of the snapshot
+- R2-6 · fixed · a lock left by an interrupted review is named, never cleared
+- R2-7 · fixed · one argument list serves the inline diff and the command, quoted for a shell
+- R2-8 · fixed · a review is recognised by its first line too, by one rule, and nothing else is replaced
+- R2-9 · fixed · nothing may follow the verdict, and a finding states where and what
+- R2-10 · fixed · the wait is bounded and fails when the first review ends early
+
+The fixes to the second round were read by nobody else: two rounds are the limit.
+Known limits, in README: who wrote the change is declared; fixes after the last round are not reviewed;
+an agent can leave `review: independent` out of a plan. Added beyond D-047's wording: code changed after
+a review that asked for no change has to be reviewed.
 
 ## Trace
 
@@ -80,4 +100,6 @@ implements: [FR-25]
   - checks: nine deliberate breakages of the rules, each caught by a test
   - checks: CHANGELOG migration followed on real 0.16.0 installs, standard and lean, holding a
     committed 0.16.0 task: no new problem; the command also ran with renamed docs and scripts
+  - reopened for T-041: Codex reviewed it through `harness-review`, 8 findings and then 10, all
+    confirmed by tests that failed first; both rounds are in `docs/reviews/`
   - blockers: none

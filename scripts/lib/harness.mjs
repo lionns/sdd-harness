@@ -252,13 +252,25 @@ function statOrNull(path) {
 
 /** The directories under docs that hold records of the work rather than the work. */
 export const RECORD_DIRS = ["tasks", "decisions", "traces", "evidence", "reviews"];
+const REVIEW_FILE = /^([A-Z]+-\d+)(-\d+\.md|-unreadable\.md|\.lock)$/;
+
+/**
+ * True when `harness-review` wrote this file: by its name and by how it starts. A project may have kept
+ * documents of its own in that directory before the harness did, under any name (T-040).
+ */
+export function isReviewRecord(path) {
+  const [, id, kind] = REVIEW_FILE.exec(path.toString("latin1").split("/").at(-1)) ?? [];
+  if (!id || !statOrNull(path)?.isFile()) return false;
+  const start = readFileSync(path, "latin1");
+  return kind === ".lock" ? /^\d+$/.test(start) : start.startsWith(`<!-- ${id} \xc2\xb7 round `);
+}
 
 /** Where the repository around `root` starts, and which of its paths are this project's records. */
 function layout(root) {
   const top = oneLine(git(root, ["rev-parse", "--show-toplevel"]));
   const prefix = oneLine(git(root, ["rev-parse", "--show-prefix"]));
   const docs = `${prefix}${docsPath("", root)}`;
-  const records = RECORD_DIRS.map((dir) => `${docs}/${dir}/`);
+  const records = RECORD_DIRS.filter((dir) => dir !== "reviews").map((dir) => `${docs}/${dir}/`);
   const ours = (path) => {
     // On a disk that ignores case, `Docs` opens the `docs` git tracks, and no record would match.
     const spelled = path.slice(0, docs.length);
@@ -268,7 +280,8 @@ function layout(root) {
         throw new GitError(`git tracks \`${text(spelled)}\`, but harness.json reads it as \`${text(docs)}\` — use the spelling git tracks`);
       }
     }
-    return path === `${prefix}STATUS.md` || path === `${prefix}JOURNAL.md` || records.some((dir) => path.startsWith(dir));
+    return path === `${prefix}STATUS.md` || path === `${prefix}JOURNAL.md` || records.some((dir) => path.startsWith(dir))
+      || (path.startsWith(`${docs}/reviews/`) && isReviewRecord(bytes(`${top}/${path}`)));
   };
   return { top, topDir: text(top), prefix, ours };
 }
@@ -313,27 +326,74 @@ export function stagedElsewhere(task, root = ROOT) {
   return unstaged.filter((path) => staged.has(path)).map(text).sort();
 }
 
+/** An argument as a shell takes it literally. */
+const quoted = (arg) => (/^[\w./:=@-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`);
+
 /**
  * What the working tree changed since `base`: the commit, the diff as text, and the paths, with files
  * git does not track yet apart. Records are left out, except decisions, which constrain the work.
+ *
+ * `id` names the changed contents, whether or not they are committed since. Who reviews is not part of
+ * what is reviewed, so `review` in harness.json does not count.
  */
 export function changesSince(base, root = ROOT) {
-  const { topDir, prefix } = layout(root);
+  const { top, topDir, prefix, ours } = layout(root);
   const commit = oneLine(git(root, ["rev-parse", "--verify", "-q", "--end-of-options", `${base}^{commit}`]));
+  const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-relative"];
+  const decisions = `${prefix}${docsPath("decisions", root)}/`;
+  const record = (path) => ours(path) && !path.startsWith(decisions);
+  const list = (...args) => git(topDir, args).split("\0").filter(Boolean);
+  const touched = list("diff", "--name-only", "-z", "--no-renames", ...plain, commit);
+  const untracked = list("ls-files", "-o", "-z", "--exclude-standard").filter((path) => !record(path));
   const dir = text(prefix);
   const skip = [`${dir}STATUS.md`, `${dir}JOURNAL.md`,
-    ...RECORD_DIRS.filter((name) => name !== "decisions").map((name) => `${dir}${docsPath(name, root)}`)]
-    .map((path) => `:(top,exclude,literal)${path}`);
-  const all = ["--", ":(top)", ...skip];
-  const list = (...args) => git(topDir, [...args, ...all]).split("\0").filter(Boolean).map(text);
-  const plain = ["--no-ext-diff", "--no-textconv", "--no-relative"];
+    ...RECORD_DIRS.filter((name) => !["decisions", "reviews"].includes(name)).map((name) => `${dir}${docsPath(name, root)}`),
+    ...touched.filter((path) => path.startsWith(`${prefix}${docsPath("reviews", root)}/`) && record(path)).map(text)];
+  const args = ["diff", ...plain, commit, "--", ":(top)", ...skip.map((path) => `:(top,exclude,literal)${path}`)];
+  const changed = touched.filter((path) => !record(path));
+
+  const sansReview = (json) => JSON.stringify({ ...JSON.parse(json), review: undefined });
+  const id = createHash("sha256");
+  for (const path of [...changed, ...untracked].sort()) {
+    const full = bytes(`${top}/${path}`);
+    const stat = statOrNull(full);
+    let contents = stat?.isFile() ? readFileSync(full) : stat?.isSymbolicLink() ? readlinkSync(full) : "";
+    if (path === `${prefix}harness.json` && stat?.isFile()) {
+      try {
+        contents = sansReview(contents.toString("utf8"));
+        if (contents === sansReview(text(git(topDir, ["show", `${commit}:${text(path)}`])))) continue;
+      } catch { /* Not JSON, or not there at the time: its contents are what changed. */ }
+    }
+    id.update(JSON.stringify([path, stat ? stat.mode & 0o111 : null])).update(createHash("sha256").update(contents).digest());
+  }
   return {
     commit,
+    id: id.digest("hex"),
+    /** The same range, for somebody to run. */
+    command: ["git", ...args].map(quoted).join(" "),
     head: oneLine(git(root, ["rev-parse", "HEAD"])),
-    diff: text(git(topDir, ["diff", "--no-color", ...plain, commit, ...all])),
-    changed: list("diff", "--name-only", "-z", ...plain, commit),
-    untracked: list("ls-files", "-o", "-z", "--exclude-standard"),
+    diff: text(git(topDir, args)),
+    changed: changed.map(text),
+    untracked: untracked.map(text),
   };
+}
+
+/**
+ * A line for each path a read-only reviewer must leave alone that the fingerprint does not name: the
+ * mode of every file, what is staged, and the size and time of the ignored ones. An ignored directory, such as
+ * `node_modules`, counts as one entry, because looking into it could take longer than the review.
+ * `except` is a path under `root` that may come and go.
+ */
+export function surroundings(root = ROOT, except = null) {
+  const { top, topDir, prefix } = layout(root);
+  const list = (...args) => git(topDir, ["ls-files", "-z", ...args]).split("\0")
+    .filter((path) => path && path !== `${prefix}${except}`);
+  const lines = [...new Set(list("-co", "--exclude-standard"))].map((path) => [path, statOrNull(bytes(`${top}/${path}`))?.mode]);
+  for (const path of list("-o", "-i", "--exclude-standard", "--directory")) {
+    const stat = /(^|\/)\.DS_Store$/.test(path) ? null : statOrNull(bytes(`${top}/${path}`));
+    lines.push([path, stat?.mode, ...(stat?.isDirectory() ? [] : [stat?.size, stat?.mtimeMs])]);
+  }
+  return [...lines.map((line) => line.join("\0")), ...list("-s")].sort();
 }
 
 /**

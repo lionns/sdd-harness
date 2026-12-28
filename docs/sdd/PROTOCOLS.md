@@ -129,5 +129,5 @@ A task with `review: independent` is read by another vendor's model before it cl
 `review.reviewers`. Ask for it when a defect would be costly and tests may not show it; declaring a
 reviewer, which receives the code, is a person's decision. Reproduce each finding before acting on it.
 Answer every one in `## Review`: `- R1-2 · fixed · <how>` or `- R1-2 · rejected · <reason>`. After a
-critical or high finding a second and last round reads the fixes. Then run the task-specific and
+critical or high finding a second and last round reads the fixes and the answers, so answer first. Then run the task-specific and
 final checks. Code changed after a review that asked for no change has to be reviewed.

@@ -15,11 +15,10 @@ is answered. D-047.
 - **`review: independent`** in a task requires it. Every finding is `fixed`, or `rejected` with a reason;
   a critical or high one needs a second round after the fixes, which is the last.
 - **Off by default.** Nothing is sent until a person declares `review.reviewers` in `harness.json`.
-- `docs/reviews/` holds records, so what is in it no longer counts as code in the evidence.
+- The reviews it writes in `docs/reviews/` are records, not code. Other files there count as before.
 
 Migration from 0.16.0: as for 0.15.0 below, with `0.17.0` in place of `0.16.0`. Without `review` in
-`harness.json` nothing else changes. A task under way whose project already had a `docs/reviews/`
-directory runs its checks again.
+`harness.json` nothing else changes.
 
 ### 0.16.0 — 2026-12-28
 

@@ -9,7 +9,6 @@ Harness `0.17.0` · profile `solo`
 | Task | State | Goal |
 |---|---|---|
 | [T-024](docs/tasks/T-024-measure-lean-workflow.md) | `ready` | Compare lean and standard on comparable work in adopting projects before proposing a default change. |
-| [T-041](docs/tasks/T-041-prove-reviews-live.md) | `ready` | See Claude Code, Codex, and Antigravity each find a planted defect through harness-review without touching the tree, before README lists its command. |
 | [T-001](docs/tasks/T-001-harness-self-baseline.md) | `done` | Give this repo the green baseline it demands of every project it is copied into — real quality gates and an automated test suite for the two scripts that enforce the harness. |
 | [T-002](docs/tasks/T-002-script-path-resolution.md) | `done` | Make the two scripts work when the repo path contains a symlink or a space, and stop the docs/sdd line count from disagreeing with the linter's own. |
 | [T-003](docs/tasks/T-003-adoption-templates.md) | `done` | Give adopters a pristine `templates/` tree to copy — including the `CLAUDE.md` entry point the harness needs to take effect — and let `docs/project/` hold this repo's real specifications instead of a mix of both. |
@@ -49,6 +48,7 @@ Harness `0.17.0` · profile `solo`
 | [T-038](docs/tasks/T-038-independent-review-0-16.md) | `done` | Reproduce what Codex reported on pull request 6 and fix what is confirmed before 0.16.0 is merged. |
 | [T-039](docs/tasks/T-039-second-review-0-16.md) | `done` | Reproduce what the second Codex review reported about the T-038 fixes and close what is confirmed. |
 | [T-040](docs/tasks/T-040-harness-review.md) | `done` | Give a task one command that has another vendor's model review it read-only, and keep the task open until every finding is answered. |
+| [T-041](docs/tasks/T-041-prove-reviews-live.md) | `done` | See Claude Code, Codex, and Antigravity each find a planted defect through harness-review without touching the tree, before README lists its command. |
 
 ## Next
 
@@ -60,10 +60,10 @@ None. All decisions are accepted or superseded.
 
 ## Journal — last 5
 
-- 2026-12-28 | T-040 | done | harness-review: another vendor's model reviews read-only, and closure answers every finding; 0.17.0 | 33 files | tests 268/269, 1 skipped, lint clean; stub reviewers only | D-047
+- 2026-12-28 | T-041 | done | Codex, Claude Code, and Antigravity watched reviewing read-only; commands in README | 4 files | tests 285/286, 1 skipped, lint clean; live reviews on macOS | D-047
+- 2026-12-28 | T-040 | done | harness-review: another vendor's model reviews read-only, and closure answers every finding; 0.17.0 | 38 files | tests 285/286, 1 skipped, lint clean; reviewed by Codex in two rounds, 18 findings fixed | D-047
 - 2026-12-28 | T-039 | done | second 0.16.0 review: Codex approval boundary, links out of the project, own pre-push kept, unreadable input named | 11 files | tests 253/254, 1 skipped, lint clean; 4 live sessions | none
 - 2026-12-28 | T-038 | done | findings of the independent 0.16.0 review: gate choice of project and deadlines, installer checks, git hooks kept | 12 files | tests 243/244, 1 skipped, lint clean; 8 live sessions | none
 - 2026-12-28 | T-034 | done | gate, rules, and skills watched in real sessions of four agents; no CLAUDE.md shipped | 14 files | tests 232/233, 1 skipped, lint clean; 25 live sessions | D-046
-- 2026-12-28 | T-033 | done | CLAUDE.md imports the rules; skills shared from one source | 20 files | tests 232/233, 1 skipped, lint clean | D-043
 
 Full history: [`JOURNAL.md`](JOURNAL.md) · decisions: [`docs/decisions/`](docs/decisions/README.md)

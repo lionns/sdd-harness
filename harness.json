@@ -18,6 +18,11 @@
       ["node", "--run", "check"]
     ]
   },
+  "review": {
+    "reviewers": {
+      "codex": ["codex", "exec", "--sandbox", "read-only", "-c", "approval_policy=\"never\"", "--ephemeral", "-"]
+    }
+  },
   "budgets": {
     "taskPlanLines": 120,
     "taskRecordLines": 60,
