@@ -83,15 +83,16 @@ function projectsAbove(start) {
   }
 }
 
+// `.native` because only it expands a Windows short name, such as RUNNER~1, which git writes in full.
 /** The checkout around `start`, and the git directory it shares with its linked worktrees. */
 function checkout(start) {
   try {
-    for (let dir = realpathSync(start); ; dir = dirname(dir)) {
+    for (let dir = realpathSync.native(start); ; dir = dirname(dir)) {
       const git = join(dir, ".git");
       if (existsSync(git)) {
         if (statSync(git).isDirectory()) return { top: dir, shared: git };
         const linked = resolve(dir, /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(git, "utf8"))[1]);
-        return { top: dir, shared: realpathSync(/[\\/]worktrees[\\/][^\\/]+$/.test(linked) ? dirname(dirname(linked)) : linked) };
+        return { top: dir, shared: realpathSync.native(/[\\/]worktrees[\\/][^\\/]+$/.test(linked) ? dirname(dirname(linked)) : linked) };
       }
       if (dirname(dir) === dir) return null;
     }
@@ -111,7 +112,7 @@ function projectsFor(name, input) {
   // The others start the gate of the project they opened. The session may since have moved into a
   // linked worktree of it, whose records are the ones being worked on; any other directory is not
   // this project.
-  const home = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
+  const home = realpathSync.native(fileURLToPath(new URL("../../", import.meta.url)));
   const installed = harnessAt(home, true);
   if (installed) {
     const [own, active] = [checkout(home), cwd && checkout(cwd)];

@@ -38,5 +38,59 @@
     "outputTail": "",
     "declared": true,
     "code": "2953c9e2994945bf2b7c5d0da835c945eac9f2848e706c34a11078b3976a1c94"
+  },
+  {
+    "at": "2026-12-28T18:11:01.786Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/review-0.16.test.mjs",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "7af7e741d1a7db19a70d52ac5ce02f548b7df6ef99e4762d4e040f077ef1f228"
+  },
+  {
+    "at": "2026-12-28T18:11:12.795Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 1,
+    "outputTail": "ed providers remain missing, never zero (1.876042ms)\n✔ partial coverage cannot masquerade as a complete task total (2.4015ms)\n✔ invalid or absent counters and identity cannot produce complete coverage (13.896584ms)\n✔ rejects ambiguous duplicate sessions, symlink aliases, and cross-session responses (5.347625ms)\n✔ malformed log diagnostics never echo private input (1.811875ms)\n✔ CLI resolves paths from the manifest directory, including spaces (45.645375ms)\n✔ paired summaries load matching usage files and exclude partial coverage (135.246125ms)\n✔ Claude subagents sharing the parent's session ID are counted separately (2.615042ms)\n✔ the version package.json declares is the version harness.json declares (0.385833ms)\nℹ tests 244\nℹ suites 0\nℹ pass 243\nℹ fail 0\nℹ cancelled 0\nℹ skipped 1\nℹ todo 0\nℹ duration_ms 23655.2205\nharness-status: up to date\nharness-lint: 1 problem(s)\n\n  docs/tasks/T-038-independent-review-0-16.md\n    the last recorded check must be final; rerun it after any later check\n",
+    "declared": true,
+    "code": "7af7e741d1a7db19a70d52ac5ce02f548b7df6ef99e4762d4e040f077ef1f228"
+  },
+  {
+    "at": "2026-12-28T18:11:44.916Z",
+    "phase": "task-specific",
+    "command": [
+      "node",
+      "--test",
+      "tests/review-0.16.test.mjs",
+      "tests/hooks.test.mjs",
+      "tests/init.test.mjs"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "code": "7af7e741d1a7db19a70d52ac5ce02f548b7df6ef99e4762d4e040f077ef1f228"
+  },
+  {
+    "at": "2026-12-28T18:11:55.890Z",
+    "phase": "final",
+    "command": [
+      "node",
+      "--run",
+      "check"
+    ],
+    "exitCode": 0,
+    "outputTail": "",
+    "declared": true,
+    "code": "7af7e741d1a7db19a70d52ac5ce02f548b7df6ef99e4762d4e040f077ef1f228"
   }
 ]

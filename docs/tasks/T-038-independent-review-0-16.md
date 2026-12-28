@@ -90,4 +90,6 @@ Thirteen findings. Eleven had a test that failed before its fix; 11 and 13 were 
     stopped the turn, the agent repaired the line, the turn ended, and lint was clean after
   - two of the eight show no stop: a first prompt hinted at the problem, so Claude and Codex repaired
     it beforehand; both were repeated with a neutral prompt
+  - CI on Windows failed after the first closure: a short and a long name of one folder did not match,
+    so the worktree was not recognised; fixed and the checks recorded again
   - blockers: none
