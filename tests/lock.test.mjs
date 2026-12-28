@@ -91,6 +91,7 @@ test("the manifest covers every vendored path and nothing a project owns", () =>
   const files = Object.keys(manifest().files);
   assert.ok(files.includes("docs/sdd/HARNESS.md") && files.includes("scripts/lib/harness.mjs"));
   assert.ok(files.includes(".claude/settings.json") && files.includes(".githooks/pre-push"));
+  assert.ok(files.includes(".agents/hooks.json") && files.includes(".agents/hooks/harness-gate.mjs") && files.includes(".codex/hooks.json"));
   for (const path of files) {
     assert.doesNotMatch(path, /^(docs\/(project|tasks|decisions|traces)|harness\.json|AGENTS\.md|JOURNAL\.md)/,
       `${path} is the project's to own, not the harness's to pin`);

@@ -1,0 +1,11 @@
+{
+  "sdd-harness": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/harness-gate.mjs antigravity",
+        "timeout": 30
+      }
+    ]
+  }
+}

@@ -4,6 +4,19 @@ Every released version of the SDD harness, newest first. The rules that govern a
 `MAJOR`, `MINOR` and `PATCH` mean, and what a change to the harness requires — live in
 [`docs/sdd/VERSION.md`](docs/sdd/VERSION.md).
 
+### 0.16.0 — 2026-12-28
+
+The harness stops depending on Claude Code for its turn-end check. D-042.
+
+- **One gate.** `.agents/hooks/harness-gate.mjs` runs the linter when a turn ends and answers in the
+  format of the agent that asked. It checks the project it is installed in, wherever the session is.
+- **`--codex` and `--antigravity`** install that gate with each agent's own configuration file, and
+  combine with `--claude`. They follow the vendors' documentation and stay experimental until they have
+  been watched blocking a real session (T-034). Codex runs the hook only after you trust it.
+
+Migration from 0.15.0: copy the files `harness.lock` lists, as for 0.15.0. A `--claude` install replaces
+`.claude/settings.json` and deletes `.claude/hooks/harness-gate.mjs`, now in `.agents/hooks/`.
+
 ### 0.15.0 — 2026-12-28
 
 A task closes on what its checks did, not on what its record says they did. D-039, D-040, D-041,

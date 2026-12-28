@@ -18,7 +18,13 @@ import { manifest } from "./harness-manifest.mjs";
 const PROFILES = ["solo", "team"];
 const SCRIPTS = ["harness-status.mjs", "harness-lint.mjs", "harness-evidence.mjs"];
 const WORKFLOWS = ["standard", "lean"];
-
+/** What each agent flag installs beside the shared gate, as `[source, installed]` (D-042). */
+const AGENTS = {
+  claude: ["templates/claude", ".claude"],
+  codex: ["templates/codex", ".codex"],
+  antigravity: ["templates/antigravity/hooks.json", ".agents/hooks.json"],
+};
+const AGENT_DIRS = [".agents", ".codex"];
 
 function parseArgs(argv) {
   const flags = {};
@@ -89,7 +95,7 @@ export function plan({ project, profile, workflow = "standard", adopt = false, r
   return files;
 }
 
-function install({ target, project, profile, workflow = "standard", adopt = false, hooks = false, claude = false, force = false, paths = DEFAULT_PATHS }) {
+function install({ target, project, profile, workflow = "standard", adopt = false, hooks = false, agents = [], force = false, paths = DEFAULT_PATHS }) {
   // Before anything else, and even with --force: overwriting cannot fix a name the disk spells
   // differently, it only hides the problem until a case-sensitive clone (D-038).
   const clashes = Object.entries(paths)
@@ -107,17 +113,25 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
     ...(workflow === "lean" ? [["pilot", "pilot"]] : []),
     // The neutral gate: git runs it for every agent, and for a human using none (D-027).
     ...(hooks ? [["templates/githooks", ".githooks"]] : []),
-    // Standalone `.claude/`, not a plugin: checked into the adopting repo, so every teammate gets it
-    // with no install step (D-017). An accelerator on top of the git hook, never a replacement.
-    ...(claude ? [["templates/claude", ".claude"]] : []),
+    // Checked into the adopting repo, so every teammate gets it with no install step (D-017). An
+    // accelerator on top of the git hook, never a replacement: one gate, and one file per agent that
+    // tells it when to run and how to answer (D-042).
+    ...(agents.length ? [["templates/agents/hooks", ".agents/hooks"]] : []),
+    ...agents.map((agent) => AGENTS[agent]),
   ];
 
   const collisions = force ? [] : [
     ...files.map(([path]) => path),
-    ...trees.map(([, to]) => to),
+    // An agent's directory is refused whole, since what else is in it is the project's own; the file
+    // that would be replaced is named when there is one.
+    ...trees.flatMap(([, to]) => {
+      const top = to.split("/")[0];
+      const hooks = `${top}/hooks.json`;
+      return !AGENT_DIRS.includes(top) ? [to] : existsSync(join(target, hooks)) ? [hooks] : [top];
+    }),
     ...SCRIPTS.map((s) => bin(s)),
     "harness.lock",
-  ].filter((path) => existsSync(join(target, path)));
+  ].filter((path, i, all) => existsSync(join(target, path)) && all.indexOf(path) === i);
   if (collisions.length) {
     throw new Error(`${collisions.length} path(s) already exist — pass --force to overwrite:\n  ${collisions.join("\n  ")}`);
   }
@@ -155,7 +169,7 @@ function install({ target, project, profile, workflow = "standard", adopt = fals
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.target || !args.project) {
-  console.error("usage: harness-init <target> --project=<name> [--profile=solo|team] [--workflow=standard|lean] [--adopt] [--hooks] [--claude] [--force] [--docs-dir=<name>] [--scripts-dir=<name>]");
+  console.error("usage: harness-init <target> --project=<name> [--profile=solo|team] [--workflow=standard|lean] [--adopt] [--hooks] [--claude] [--codex] [--antigravity] [--force] [--docs-dir=<name>] [--scripts-dir=<name>]");
   process.exit(1);
 }
 const paths = {};
@@ -184,8 +198,9 @@ mkdirSync(target, { recursive: true });
 try {
   const adopt = Boolean(args.adopt);
   const hooks = Boolean(args.hooks);
-  const written = install({ target, project: args.project, profile, workflow, adopt, hooks, claude: Boolean(args.claude), force: Boolean(args.force), paths });
-  const flags = [profile, workflow, adopt && "adopt", hooks && "hooks", args.claude && "claude"].filter(Boolean).join(", ");
+  const agents = Object.keys(AGENTS).filter((agent) => args[agent]);
+  const written = install({ target, project: args.project, profile, workflow, adopt, hooks, agents, force: Boolean(args.force), paths });
+  const flags = [profile, workflow, adopt && "adopt", hooks && "hooks", ...agents].filter(Boolean).join(", ");
   console.log(`harness-init: installed ${config().harness} (${flags}) into ${target}`);
   for (const path of written) console.log(`  ${path}`);
 
@@ -201,6 +216,8 @@ try {
     // Windows has no executable bit, so git records the hook without one and ignores it elsewhere.
     if (process.platform === "win32") console.log("  So the hook also runs on macOS and Linux:  git add --chmod=+x .githooks/pre-push");
   }
+  // Codex ties its trust to the hook's contents, and only the user can give it.
+  if (agents.includes("codex")) console.log("\n  Codex runs this project's hook only after you review it: open Codex here, run /hooks, and trust it. Again after it changes.");
   console.log(adopt
     ? "\nNext: work T-001. Record what this codebase already decides, one accepted decision per topic, then declare them and this project's `checks` in harness.json."
     : `\nNext: declare this project's \`checks\` in harness.json, fill docs/project/brief.md, then settle the foundation — one accepted decision per topic in ${FOUNDATION_TOPICS.join(", ")}. No task leaves \`ready\` until they exist.`);

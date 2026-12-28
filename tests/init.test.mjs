@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, writeFileSync, appendFileSync, rmSync, realpathSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync, rmSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -320,7 +320,7 @@ test("--claude installs the Stop gate and the skills; without it nothing changes
 
   const dir = target();
   assert.equal(init(dir, "--project=my-app", "--claude").code, 0);
-  for (const path of [".claude/settings.json", ".claude/hooks/harness-gate.mjs",
+  for (const path of [".claude/settings.json", ".agents/hooks/harness-gate.mjs",
     ".claude/skills/close-task/SKILL.md", ".claude/skills/plan-task/SKILL.md",
     ".claude/skills/propose-governance-change/SKILL.md"]) {
     assert.equal(existsSync(join(dir, path)), true, `missing ${path}`);
@@ -481,4 +481,53 @@ test("a fresh install closes one task in each workflow and pushes, through the g
   git("add", "-A");
   git("commit", "-qm", "close");
   git("push", "-q", "origin", "HEAD:refs/heads/main");
+});
+
+// --- One gate, one adapter per agent (T-032, D-042) ---
+
+const AGENT_FILES = { claude: ".claude/settings.json", codex: ".codex/hooks.json", antigravity: ".agents/hooks.json" };
+
+test("each agent flag installs the gate and only its own configuration", () => {
+  for (const agent of Object.keys(AGENT_FILES)) {
+    const dir = target();
+    const out = init(dir, "--project=x", `--${agent}`);
+    assert.equal(out.code, 0, out.stderr);
+    assert.equal(existsSync(join(dir, ".agents/hooks/harness-gate.mjs")), true);
+    const lock = JSON.parse(readFileSync(join(dir, "harness.lock"), "utf8")).files;
+    for (const [other, path] of Object.entries(AGENT_FILES)) {
+      assert.equal(existsSync(join(dir, path)), other === agent, `--${agent} and ${path}`);
+      assert.equal(path in lock, other === agent, `the lock and ${path}`);
+    }
+    assert.equal(/\/hooks.*trust/s.test(out.stdout), agent === "codex", "only Codex needs the user to trust the hook");
+    assert.equal(inside(dir, "harness-lint.mjs").code, 0);
+  }
+});
+
+test("every agent and the git hook install together, and a push is still gated", () => {
+  const dir = target();
+  const remote = target();
+  mkdirSync(dir, { recursive: true });
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["init", "-q", "--bare", remote]);
+  assert.equal(init(dir, "--project=x", "--claude", "--codex", "--antigravity", "--hooks").code, 0);
+  assert.equal(inside(dir, "harness-lint.mjs").code, 0);
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe", encoding: "utf8" });
+  git("add", "-A");
+  git("commit", "-qm", "start");
+  git("push", "-q", remote, "HEAD:refs/heads/main");
+  appendFileSync(join(dir, ".agents/hooks/harness-gate.mjs"), "\n// local edit\n");
+  assert.throws(() => git("push", "-q", remote, "HEAD:refs/heads/other"), /harness-gate\.mjs[\s\S]*records are not valid/);
+});
+
+test("an agent directory that already exists stops the install, naming the file at stake", () => {
+  for (const [flag, path] of [["--codex", ".codex/hooks.json"], ["--antigravity", ".agents/hooks.json"], ["--codex", ".agents/skills/mine/SKILL.md"]]) {
+    const dir = target();
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), "mine\n");
+    const refused = init(dir, "--project=x", flag);
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, path.endsWith("hooks.json") ? new RegExp(path.replaceAll(".", "\\.")) : /\.agents/);
+    assert.deepEqual(readdirSync(dir), [path.split("/")[0]], "a refused install must not write");
+    assert.equal(readFileSync(join(dir, path), "utf8"), "mine\n");
+  }
 });

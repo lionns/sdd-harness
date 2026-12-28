@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const{existsSync:e}=require('fs'),p=require('path'),g=d=>p.join(d,'.agents/hooks/harness-gate.mjs');let d=process.cwd();while(!e(g(d))&&d!==p.dirname(d))d=p.dirname(d);import(require('url').pathToFileURL(g(d)))\" codex",
+            "timeout": 30,
+            "statusMessage": "Checking harness records"
+          }
+        ]
+      }
+    ]
+  }
+}

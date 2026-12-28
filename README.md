@@ -2,7 +2,7 @@
 
 Specification-Driven Development for work done with coding agents. Zero dependencies, Node >= 24.
 
-Version **0.15.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
+Version **0.16.0** — changelog in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## The problem it solves
 
@@ -29,7 +29,8 @@ node scripts/harness-init.mjs ../my-app --project=my-app --hooks
 | `--profile=solo\|team` | In `standard`, `solo` is three roles with an inline trace; `team` has seven responsibilities and separate traces. In `lean`, agent count follows the task. Default `solo` |
 | `--workflow=standard\|lean` | `standard` is the current task flow. `lean` installs compact status and tasks, recorded checks, resource assessment, and risk-based human acceptance, without per-task journal or trace. Default `standard` |
 | `--hooks` | installs `.githooks/pre-push`, which refuses a push whose records are invalid. Git runs it for every agent, and for a human using none |
-| `--claude` | adds a Claude Code `Stop` hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
+| `--claude` | adds a Claude Code turn-end hook and three skills, catching a bad record a turn earlier. Optional, holds no rules |
+| `--codex`, `--antigravity` | the same turn-end gate for Codex and Antigravity. Experimental: built from their documentation and not yet watched in a real session (T-034). Codex asks you to trust the hook with `/hooks` first |
 | `--adopt` | the repository already has code — see below |
 | `--force` | overwrite; nothing is overwritten without it |
 | `--docs-dir` | names the documentation directory, e.g. `Docs` when the repository already has one; recorded as `paths` in `harness.json` |

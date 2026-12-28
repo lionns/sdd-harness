@@ -50,4 +50,5 @@ npm run check     # all three, in order
 ```
 
 `.githooks/pre-push` runs `harness-lint` before any push — enable it once per clone with
-`git config core.hooksPath .githooks`. `.claude/` adds the same check when a turn ends.
+`git config core.hooksPath .githooks`. `.claude/`, `.codex/`, and `.agents/` add the same check
+when a turn ends, through one gate.
