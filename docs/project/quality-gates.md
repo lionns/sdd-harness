@@ -40,6 +40,10 @@ skipping, or narrowing any of them to reach green is a defect (`docs/sdd/ROLES.m
 `npm run check` regenerates `STATUS.md` before linting, because `harness-lint` fails if it is stale.
 Run `npm test` first: it exercises the scripts that `check` then relies on.
 
+CI (`.github/workflows/check.yml`) runs the linter and `node --run check` on every pull request and on
+`main`, on Linux, macOS, and Windows. It covers what no local gate sees: a closure committed before the
+linter ran, and evidence edited by hand (D-041, D-045).
+
 ## Manual Validation
 
 Under the `solo` profile, accepting the change is the validation (`HARNESS.md` § Human Validation

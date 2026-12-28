@@ -132,7 +132,7 @@ test("a docs directory configured in another case than git tracks is named as th
   assert.match(run.stderr, /`docs`.*`Docs`/);
 });
 
-test("a repository whose name ends in a carriage return is found", { skip: process.platform === "win32" }, () => {
+test("a repository whose name ends in a carriage return is found", { skip: process.platform === "win32" && "Windows does not allow this name" }, () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "harness-cr-")));
   extra.push(base);
   const root = join(base, "repo\r");
@@ -167,7 +167,7 @@ test("lean adoption says to declare the checks before the first baseline", () =>
   assert.match(readFileSync(join(dir, "docs/tasks/T-001-record-the-foundation.md"), "utf8"), /Declare `checks` first/);
 });
 
-test("the push hook checks a harness installed below the top of the repository", { skip: process.platform === "win32" }, () => {
+test("the push hook checks a harness installed below the top of the repository", () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "harness-hook-")));
   extra.push(base);
   const root = join(base, "packages/app");

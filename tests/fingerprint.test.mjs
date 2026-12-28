@@ -163,7 +163,7 @@ test("a space or a symlink in the path gives the same fingerprint, at the top of
   assert.ok(closedAtHead(below), "a link outside the repository must not look like having none");
 });
 
-test("odd names, links, and nested repositories are read, not skipped or crashed on", { skip: process.platform === "win32" }, () => {
+test("odd names, links, and nested repositories are read, not skipped or crashed on", { skip: process.platform === "win32" && "Windows does not allow these names" }, () => {
   const root = project();
   for (const name of ["ñandú.js", "with\nnewline.js", "\"quoted\".js", "back\\slash.js"]) {
     const before = fingerprint(root);
@@ -221,7 +221,7 @@ test("inherited git variables do not point the fingerprint at another repository
 });
 
 test("a file that cannot be read is an error that names it, not a partial fingerprint",
-  { skip: process.platform === "win32" || process.getuid?.() === 0 }, () => {
+  { skip: (process.platform === "win32" || process.getuid?.() === 0) && "this user can read any file" }, () => {
     const root = project();
     chmodSync(join(root, "app.js"), 0o000);
     try {

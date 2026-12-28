@@ -113,7 +113,7 @@ test("8: swapping a directory and a file is a change, not a crash", () => {
   assert.equal(fingerprint(root), swapped, "an ordinary directory must not be read as the parent's commit");
 });
 
-test("9: names git would misread are hashed as themselves", { skip: process.platform === "win32" }, () => {
+test("9: names git would misread are hashed as themselves", { skip: process.platform === "win32" && "Windows does not allow these names" }, () => {
   const root = project();
   writeFileSync(join(root, "app.js\r"), "carriage\n");
   const before = fingerprint(root);
@@ -126,7 +126,7 @@ test("9: names git would misread are hashed as themselves", { skip: process.plat
   assert.equal(fingerprint(join(base, "app")), fingerprint(root));
 });
 
-test("9: a name that is not UTF-8 still counts", { skip: process.platform !== "linux" }, () => {
+test("9: a name that is not UTF-8 still counts", { skip: process.platform !== "linux" && "only Linux allows this name" }, () => {
   const root = project();
   const name = Buffer.concat([Buffer.from(`${root}/`), Buffer.from([0x66, 0xff, 0x2e, 0x6a, 0x73])]);
   const before = fingerprint(root);

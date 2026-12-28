@@ -198,6 +198,8 @@ try {
     } catch {
       console.log("\n  Not a git repository yet. After `git init`, run:  git config core.hooksPath .githooks");
     }
+    // Windows has no executable bit, so git records the hook without one and ignores it elsewhere.
+    if (process.platform === "win32") console.log("  So the hook also runs on macOS and Linux:  git add --chmod=+x .githooks/pre-push");
   }
   console.log(adopt
     ? "\nNext: work T-001. Record what this codebase already decides, one accepted decision per topic, then declare them and this project's `checks` in harness.json."

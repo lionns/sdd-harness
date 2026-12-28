@@ -366,12 +366,15 @@ test("AGENTS.md holds the rules and CLAUDE.md only points at it", () => {
 
 test("--hooks installs the git gate and no vendor file at all", () => {
   const dir = target();
-  assert.equal(init(dir, "--project=my-app", "--hooks").code, 0);
+  const out = init(dir, "--project=my-app", "--hooks");
+  assert.equal(out.code, 0);
 
   const hook = join(dir, ".githooks/pre-push");
   assert.equal(existsSync(hook), true);
   assert.equal(existsSync(join(dir, ".claude")), false, "the neutral gate must not drag one vendor in");
-  assert.ok(statSync(hook).mode & 0o111, "git silently ignores a hook it cannot execute");
+  // git silently ignores a hook it cannot execute, and Windows has no such bit to set.
+  if (process.platform === "win32") assert.match(out.stdout, /git add --chmod=\+x \.githooks\/pre-push/);
+  else assert.ok(statSync(hook).mode & 0o111);
 });
 
 test("the two layers are independent and compose", () => {
@@ -402,10 +405,12 @@ test("WHEN the records are invalid THE SYSTEM SHALL make the git hook exit non-z
   const dir = target();
   init(dir, "--project=my-app", "--hooks");
   execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "config", "core.hooksPath", ".githooks"]);
 
+  // Through git, as a push does: Windows cannot start a shell script by itself.
   const fire = () => {
     try {
-      return { code: 0, out: execFileSync(join(dir, ".githooks/pre-push"), [], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
+      return { code: 0, out: execFileSync("git", ["hook", "run", "pre-push"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
     } catch (error) {
       return { code: error.status, out: `${error.stdout ?? ""}${error.stderr ?? ""}` };
     }

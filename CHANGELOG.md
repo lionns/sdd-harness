@@ -23,6 +23,8 @@ D-044, D-045. Four ways to close a task that had not been verified, all reproduc
   used to avoid newer rules, and a finished task cannot be moved to one.
 - **Failures are reported.** When git is there and cannot answer, or `harness` is not `x.y.z`, lint
   fails and says so instead of skipping what depends on it.
+- **Windows.** A clone with CRLF no longer reports `STATUS.md` as stale, and `.githooks/.gitattributes`
+  keeps the push hook runnable. This repository now runs its checks on Linux, macOS, and Windows.
 
 Migration from 0.14.0: there is no in-place upgrade, and `--force` overwrites project-owned files.
 Install 0.15.0 into an empty directory with the same flags, and copy over the files its
